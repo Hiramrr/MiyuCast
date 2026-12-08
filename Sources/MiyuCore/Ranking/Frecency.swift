@@ -58,11 +58,32 @@ public final class Frecency {
         dirty = true
     }
 
-    /// Drops a remembered result (e.g. the file was deleted) and its history.
+    /// Whether `id` shows up in "most used" or gets a learned boost.
+    public func hasHistory(_ id: String) -> Bool {
+        uses[id] != nil || remembered[id] != nil
+    }
+
+    /// Drops everything learned about `id`: its uses, what was picked it for each typed
+    /// prefix, and the remembered result (used when the user removes it, or a file is gone).
     public func forget(_ id: String) {
-        guard remembered[id] != nil || uses[id] != nil else { return }
-        remembered[id] = nil
-        uses[id] = nil
+        var changed = remembered.removeValue(forKey: id) != nil
+        changed = uses.removeValue(forKey: id) != nil || changed
+        for (prefix, picks) in learned where picks[id] != nil {
+            var m = picks
+            m[id] = nil
+            learned[prefix] = m.isEmpty ? nil : m
+            changed = true
+        }
+        guard changed else { return }
+        dirty = true
+        rebuild()
+    }
+
+    /// Forgets the whole history.
+    public func forgetAll() {
+        uses = [:]
+        learned = [:]
+        remembered = [:]
         dirty = true
         rebuild()
     }

@@ -122,6 +122,17 @@ final class ResultsView: NSView {
         }
     }
 
+    /// Builds the right-click menu for a row.
+    var onContextMenu: ((Int) -> NSMenu?)?
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let p = convert(event.locationInWindow, from: nil)
+        let idx = top + Int(p.y / Metrics.rowH)
+        guard idx < rows.count else { return nil }
+        selected = idx
+        return onContextMenu?(idx)
+    }
+
     override func mouseDown(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
         let idx = top + Int(p.y / Metrics.rowH)

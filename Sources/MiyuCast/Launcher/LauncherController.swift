@@ -60,7 +60,8 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
         panel.delegate = self
         panel.keyHandler = { [weak self] in self?.handleKey($0) ?? false }
         list.onOpen = { [weak self] in self?.open($0, reveal: false) }
-        list.onSelectionChange = { [weak self] in self?.updatePreview() }
+        list.onSelectionChange = { [weak self] in self?.selectionChanged() }
+        list.onContextMenu = { [weak self] in self?.contextMenu(for: $0) }
         IconCache.shared.onLoad = { [weak self] in self?.list.needsDisplay = true }
         relayout()
     }
@@ -154,6 +155,7 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
         list.rows = all.prefix(Self.maxListedRows).map { .init(item: $0, highlight: engine.highlight(query, $0)) }
         if keepSelection { list.selected = min(previous, max(0, list.rows.count - 1)) }
         root.status = statusText()
+        updateForgetHint()
         relayout()
     }
 
@@ -166,6 +168,15 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
 
     var selectedItem: Item? {
         list.selected < list.rows.count ? list.rows[list.selected].item : nil
+    }
+
+    private func selectionChanged() {
+        updatePreview()
+        updateForgetHint()
+    }
+
+    private func updateForgetHint() {
+        root.showsForgetHint = query.isEmpty && selectedItem.map(engine.hasHistory) == true
     }
 
     /// Shows the side preview when the selected result is an image, PDF or video.
@@ -214,6 +225,37 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
         engine.record(item, query: query.normalized)
         hide()
         ItemActions.perform(item, reveal: reveal)
+    }
+
+    /// Removes the result from "most used" and forgets what was learned about it. It stays
+    /// searchable (apps, commands); remembered files and searches leave the instant results.
+    func forget(_ index: Int) {
+        guard index >= 0, index < list.rows.count else { return }
+        let item = list.rows[index].item
+        guard engine.hasHistory(item) else { root.status = "No está en lo más usado"; return }
+        engine.forget(item)
+        queryChanged()
+        list.selected = min(index, max(0, list.rows.count - 1))
+        root.status = "Quitado ✓"
+    }
+
+    private func contextMenu(for index: Int) -> NSMenu {
+        let item = list.rows[index].item
+        let menu = NSMenu()
+        menu.addItem(ClosureMenuItem("Abrir") { [weak self] in self?.open(index, reveal: false) })
+        if item.path != nil {
+            menu.addItem(ClosureMenuItem("Mostrar en Finder") { [weak self] in self?.open(index, reveal: true) })
+        }
+        menu.addItem(ClosureMenuItem(item.path != nil ? "Copiar ruta" : "Copiar") { [weak self] in
+            self?.list.selected = index
+            self?.copySelection()
+        })
+        menu.addItem(.separator())
+        let forget = ClosureMenuItem("Quitar de lo más usado") { [weak self] in self?.forget(index) }
+        forget.isEnabled = engine.hasHistory(item)
+        menu.autoenablesItems = false
+        menu.addItem(forget)
+        return menu
     }
 
     func copySelection() {

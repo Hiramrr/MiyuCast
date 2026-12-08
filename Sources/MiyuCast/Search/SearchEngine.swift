@@ -59,6 +59,21 @@ final class SearchEngine {
         refreshRemembered()   // new item, and frecency changed the order
     }
 
+    func hasHistory(_ item: Item) -> Bool { frecency.hasHistory(item.id) }
+
+    /// The user removed `item` from "most used".
+    func forget(_ item: Item) {
+        frecency.forget(item.id)
+        frecency.saveIfNeeded()
+        refreshRemembered()
+    }
+
+    func forgetAll() {
+        frecency.forgetAll()
+        frecency.saveIfNeeded()
+        refreshRemembered()
+    }
+
     /// Re-scans in the background only when an app folder changed (or every 30 min).
     func rescan(force: Bool = false, completion: (() -> Void)? = nil) {
         guard !scanning, force || Date().timeIntervalSince(lastScan) > Self.minRescanInterval else { completion?(); return }

@@ -10,9 +10,11 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private let onOpen: () -> Void
     private let onReindex: () -> Void
     private let onPickHotKey: (Int) -> Void
+    private let onClearHistory: () -> Void
 
     init(itemCount: @escaping () -> Int, onOpen: @escaping () -> Void, onReindex: @escaping () -> Void,
-         onPickHotKey: @escaping (Int) -> Void) {
+         onPickHotKey: @escaping (Int) -> Void, onClearHistory: @escaping () -> Void) {
+        self.onClearHistory = onClearHistory
         self.itemCount = itemCount
         self.onOpen = onOpen
         self.onReindex = onReindex
@@ -44,6 +46,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         loginItem.target = self
         menu.addItem(loginItem)
         menu.addItem(withTitle: "Reindexar apps", action: #selector(reindex), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Borrar historial…", action: #selector(clearHistory), keyEquivalent: "").target = self
         menu.addItem(.separator())
         memItem.isEnabled = false
         menu.addItem(memItem)
@@ -132,6 +135,17 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
     @objc private func open() { onOpen() }
     @objc private func reindex() { onReindex() }
+
+    @objc private func clearHistory() {
+        NSApp.activate(ignoringOtherApps: true)
+        let a = NSAlert()
+        a.messageText = "¿Borrar todo el historial?"
+        a.informativeText = "MiyuCast olvidará lo que más usas, los archivos y búsquedas recordados y lo que aprendió de lo que tecleas. Para quitar solo una cosa, selecciónala con el lanzador vacío y pulsa ⌘⌫ (o clic derecho)."
+        a.addButton(withTitle: "Borrar")
+        a.addButton(withTitle: "Cancelar")
+        a.buttons.first?.hasDestructiveAction = true
+        if a.runModal() == .alertFirstButtonReturn { onClearHistory() }
+    }
     @objc private func pickHotKey(_ sender: NSMenuItem) { onPickHotKey(sender.tag) }
 
     @objc private func toggleLogin() {

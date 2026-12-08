@@ -15,6 +15,9 @@ final class LauncherRootView: NSView {
     var contentHeight: CGFloat = 200 { didSet { if contentHeight != oldValue { needsDisplay = true } } }
 
     static let footerHints = [("↩", "Abrir"), ("⌘↩", "Mostrar en Finder"), ("⌘⇧C", "Copiar ruta"), ("esc", "Cerrar")]
+    /// On "most used", the selected result can be removed: ⌘⌫ takes the place of ⌘⇧C (same width budget).
+    static let forgetHints = [("↩", "Abrir"), ("⌘↩", "Mostrar en Finder"), ("⌘⌫", "Quitar de aquí"), ("esc", "Cerrar")]
+    var showsForgetHint = false { didSet { if showsForgetHint != oldValue { setNeedsDisplay(footerRect) } } }
 
     override var isFlipped: Bool { true }
     override var isOpaque: Bool { false }
@@ -62,7 +65,7 @@ final class LauncherRootView: NSView {
         var x: CGFloat = 12
         let y = fr.minY + ((Metrics.footerH - 16) / 2).rounded(.down)
         let label = theme.footerAttributes
-        for (key, text) in Self.footerHints {
+        for (key, text) in showsForgetHint ? Self.forgetHints : Self.footerHints {
             x += theme.drawKeycap(key, at: NSPoint(x: x, y: y)) + 5
             (text as NSString).draw(at: NSPoint(x: x, y: y + 1), withAttributes: label)
             x += (text as NSString).size(withAttributes: label).width + 14

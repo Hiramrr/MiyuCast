@@ -9,6 +9,7 @@ enum KeyCode {
     static let keypadEnter: UInt16 = 76
     static let pageDown: UInt16 = 121
     static let pageUp: UInt16 = 116
+    static let delete: UInt16 = 51
 }
 
 extension LauncherController {
@@ -32,6 +33,12 @@ extension LauncherController {
         if ctrl, let ch = e.charactersIgnoringModifiers {   // emacs / vim style
             if ch == "n" || ch == "j" { list.move(1); return true }
             if ch == "p" || ch == "k" { list.move(-1); return true }
+        }
+        // ⌘⌫ removes the selected result from "most used". Only with an empty query: while
+        // typing, ⌘⌫ keeps deleting the text as usual.
+        if cmd, e.keyCode == KeyCode.delete, field.stringValue.isEmpty {
+            forget(list.selected)
+            return true
         }
         if cmd, let ch = e.charactersIgnoringModifiers?.lowercased() {
             if let d = Int(ch), d >= 1, d <= 9 { open(list.top + d - 1, reveal: false); return true }

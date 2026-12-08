@@ -17,6 +17,7 @@ Atajo por defecto: **⌥ Espacio** (se cambia desde el ícono de la barra de men
 | ↩ | Abrir |
 | ⌘↩ | Mostrar en Finder |
 | ⌘⇧C | Copiar ruta / resultado |
+| ⌘⌫ (sin texto) | Quitar de «Lo que más usas» |
 | ⌘1…⌘9 | Abrir el resultado N |
 | ↑ ↓ · ⌃N ⌃P · ⌃J ⌃K | Moverse |
 | esc | Borrar la búsqueda / cerrar |
@@ -36,6 +37,10 @@ MiyuCast aprende de lo que abres: apps, comandos, **archivos, carpetas, enlaces 
 Lo que más usas aparece al abrir el lanzador sin escribir nada, y al teclear sale de memoria al instante
 (sin esperar a Spotlight), por encima de lo demás. También recuerda qué elegiste para cada cosa que
 tecleaste, así «c» acaba siendo *tu* Chrome o *tu* Calendario. Los archivos que ya no existen se olvidan solos.
+
+Para quitar algo de «Lo que más usas»: con el lanzador vacío, selecciónalo y pulsa **⌘⌫**, o haz **clic derecho →
+Quitar de lo más usado** sobre cualquier resultado. Se olvida también lo aprendido de lo que tecleaste para él (sigue
+pudiéndose buscar). Para empezar de cero: barra de menús → **Borrar historial…**
 
 ## Qué busca
 

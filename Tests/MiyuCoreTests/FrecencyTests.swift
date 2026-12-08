@@ -59,3 +59,36 @@ import Testing
         #expect(ItemKind.web.remembers && ItemKind.url.remembers && ItemKind.file.remembers)
     }
 }
+
+@Suite struct ForgetTests {
+    let defaults = UserDefaults(suiteName: "MiyuCoreTests-\(UUID().uuidString)")!
+
+    @Test func forgetRemovesLearnedPicksToo() {
+        let f = Frecency(defaults: defaults)
+        for _ in 0..<3 { f.record(id: "chrome", query: "c") }
+        f.record(id: "calendar", query: "c")
+        #expect(f.learnedBoost("c", "chrome") > 0 && f.hasHistory("chrome"))
+        f.forget("chrome")
+        #expect(f.learnedBoost("c", "chrome") == 0)
+        #expect(f.boost("chrome") == 0 && !f.hasHistory("chrome"))
+        #expect(f.learnedBoost("c", "calendar") > 0)   // others keep theirs
+        #expect(f.top(5) == ["calendar"])
+    }
+
+    @Test func forgetIsPersisted() {
+        let f = Frecency(defaults: defaults)
+        f.record(id: "x", query: "x")
+        f.saveIfNeeded()
+        f.forget("x")
+        f.saveIfNeeded()
+        #expect(!Frecency(defaults: defaults).hasHistory("x"))
+    }
+
+    @Test func forgetAllClearsEverything() {
+        let f = Frecency(defaults: defaults)
+        f.record(id: "a", query: "a")
+        f.remember(RememberedItem(id: "a", title: "a", subtitle: "", kind: .url, target: "https://a.com"))
+        f.forgetAll()
+        #expect(f.top(5).isEmpty && f.rememberedItems.isEmpty && f.learnedBoost("a", "a") == 0)
+    }
+}

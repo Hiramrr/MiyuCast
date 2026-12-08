@@ -34,7 +34,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onPickHotKey: { [weak self] i in
                 Preferences.hotKeyPreset = i
                 self?.applyHotKey()
-            })
+            },
+            onClearHistory: { [weak self] in self?.engine.forgetAll() })
         LoginItem.enableOnFirstRun()
         if !Preferences.welcomed {
             Preferences.welcomed = true
