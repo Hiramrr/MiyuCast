@@ -26,7 +26,9 @@ enum Themes {
         case .modernDark: return ModernRenderer(id: id, palette: modernDark(accent: accentColor(accent)), isDark: true, blur: .popover)
         case .nord: return ModernRenderer(id: id, palette: nord(accent: accent.color), isDark: true, blur: nil)
         case .terminal: return TerminalRenderer(phosphor: phosphor(accent))
-        case .archivo: return ArchivoRenderer(dark: systemIsDark)
+        case .archivo: return ArchivoRenderer(id: id, dark: systemIsDark)
+        case .archivoLight: return ArchivoRenderer(id: id, dark: false)
+        case .archivoDark: return ArchivoRenderer(id: id, dark: true)
         }
     }
 

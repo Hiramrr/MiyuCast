@@ -28,7 +28,7 @@ Desde el ícono de la barra de menús → **Apariencia**, o escribiendo «tema»
 
 - **Temas**: Aqua, Aqua Grafito, Platinum (Mac OS 9), Moderno claro/oscuro (con desenfoque) o según el
   sistema, Nord, Terminal (fósforo con líneas de barrido) y Archivo (el de mi sitio: papel con grano,
-  tipografía Katagami, botones de caramelo y la píldora brillante como selección; claro u oscuro según
+  tipografía Katagami, botones de caramelo y la píldora brillante como selección; claro, oscuro o según
   el sistema).
 - **Color de acento** (temas modernos y Nord; en Terminal cambia el color del fósforo: verde, ámbar…).
 - **Densidad** cómoda o compacta y **resultados visibles** (5, 8, 10 o 12).

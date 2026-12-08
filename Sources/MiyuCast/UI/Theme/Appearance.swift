@@ -1,7 +1,7 @@
 import AppKit
 
 enum ThemeID: String, CaseIterable {
-    case aqua, aquaGraphite, platinum, system, modernLight, modernDark, nord, terminal, archivo
+    case aqua, aquaGraphite, platinum, system, modernLight, modernDark, nord, terminal, archivo, archivoLight, archivoDark
 
     var name: String {
         switch self {
@@ -13,7 +13,9 @@ enum ThemeID: String, CaseIterable {
         case .modernDark: return "Moderno oscuro"
         case .nord: return "Nord"
         case .terminal: return "Terminal"
-        case .archivo: return "Archivo"
+        case .archivo: return "Archivo (claro u oscuro según el sistema)"
+        case .archivoLight: return "Archivo claro"
+        case .archivoDark: return "Archivo oscuro"
         }
     }
 
@@ -24,7 +26,7 @@ enum ThemeID: String, CaseIterable {
     var usesAccent: Bool {
         switch self {
         case .system, .modernLight, .modernDark, .nord, .terminal: return true
-        case .aqua, .aquaGraphite, .platinum, .archivo: return false
+        case .aqua, .aquaGraphite, .platinum, .archivo, .archivoLight, .archivoDark: return false
         }
     }
 }

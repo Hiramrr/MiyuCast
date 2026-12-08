@@ -3,12 +3,12 @@ import MiyuCore
 
 /// hiram's site («archivo»): soft white or soft black paper with grain, Katagami type, candy
 /// buttons for commands and the search, and the site's glossy pill as the selection (black
-/// `.mbtn.is-active` on light paper, white `.mbtn` on dark). Light or dark follows the system.
+/// `.mbtn.is-active` on light paper, white `.mbtn` on dark). Light, dark, or following the system.
 final class ArchivoRenderer: ThemeRenderer {
     private let grain: NSColor
     private static let searchCandy = NSColor(hex: 0x28C6FF)
 
-    init(dark: Bool) {
+    init(id: ThemeID, dark: Bool) {
         grain = Candy.grain(alpha: dark ? 0.04 : 0.05)
         let palette = dark
             ? Palette(background: NSColor(hex: 0x0E0E0E), solidBackground: NSColor(hex: 0x0E0E0E),
@@ -21,7 +21,7 @@ final class ArchivoRenderer: ThemeRenderer {
                       selectedText: NSColor(hex: 0xF5F5F5), selectedSecondaryText: NSColor(white: 0.96, alpha: 0.68),
                       match: NSColor(hex: 0x111111), separator: NSColor(white: 0, alpha: 0.16),
                       placeholder: NSColor(hex: 0xA8A8A8), border: NSColor(white: 0, alpha: 0.16), keycapFill: .clear)
-        super.init(id: .archivo, palette: palette, isDark: dark)
+        super.init(id: id, palette: palette, isDark: dark)
     }
 
     override var searchHeight: CGFloat { 64 }
