@@ -12,6 +12,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/release/MiyuCast "$APP/Contents/MacOS/"
 strip -x "$APP/Contents/MacOS/MiyuCast"
 cp Resources/Info.plist "$APP/Contents/"
+cp -R Resources/Fonts "$APP/Contents/Resources/"
 .build/release/MiyuCast --iconset build/AppIcon.iconset
 iconutil -c icns build/AppIcon.iconset -o "$APP/Contents/Resources/AppIcon.icns"
 codesign --force --sign - "$APP" >/dev/null

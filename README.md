@@ -27,7 +27,9 @@ Atajo por defecto: **⌥ Espacio** (se cambia desde el ícono de la barra de men
 Desde el ícono de la barra de menús → **Apariencia**, o escribiendo «tema» en el propio lanzador:
 
 - **Temas**: Aqua, Aqua Grafito, Platinum (Mac OS 9), Moderno claro/oscuro (con desenfoque) o según el
-  sistema, Nord y Terminal (fósforo con líneas de barrido).
+  sistema, Nord, Terminal (fósforo con líneas de barrido) y Archivo (el de mi sitio: papel con grano,
+  tipografía Katagami, botones de caramelo y la píldora brillante como selección; claro u oscuro según
+  el sistema).
 - **Color de acento** (temas modernos y Nord; en Terminal cambia el color del fósforo: verde, ámbar…).
 - **Densidad** cómoda o compacta y **resultados visibles** (5, 8, 10 o 12).
 
@@ -78,11 +80,12 @@ Sources/
     Search/            SearchEngine (mantiene el índice), AppScanner, SystemCommands, FileSearcher (Spotlight), QuickResults
     Launcher/          LauncherController (+Keyboard), LauncherHost (crea/libera la ventana), LauncherPanel, ItemActions
     Search/RememberedItems  archivos/enlaces/búsquedas recordados ↔ Item
-    UI/                Metrics, LauncherRootView, SearchField, ResultsView, Aqua/ (dibujo, IconCache), Preview/
-      Theme/           Appearance (ajustes), ThemeRenderer (estilo plano) + Aqua/Platinum/Terminal, Themes (paletas)
+    UI/                Metrics, LauncherRootView, SearchField, ResultsView, Aqua/ (dibujo, IconCache), Archivo/ (botones de caramelo y píldoras), Preview/
+      Theme/           Appearance (ajustes), ThemeRenderer (estilo plano) + Aqua/Platinum/Terminal/Archivo, BundledFonts, Themes (paletas)
     Diagnostics/       --bench, --bench-core, --selftest, --snapshot, --iconset
 Tests/MiyuCoreTests/   swift test
 core-rs/               port del núcleo en Rust (solo para comparar)
+Resources/Fonts/       Katagami Sans y Mono (SIL OFL 1.1) para el tema Archivo
 ```
 
 ## Tests

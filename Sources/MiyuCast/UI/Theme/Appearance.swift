@@ -1,7 +1,7 @@
 import AppKit
 
 enum ThemeID: String, CaseIterable {
-    case aqua, aquaGraphite, platinum, system, modernLight, modernDark, nord, terminal
+    case aqua, aquaGraphite, platinum, system, modernLight, modernDark, nord, terminal, archivo
 
     var name: String {
         switch self {
@@ -13,14 +13,18 @@ enum ThemeID: String, CaseIterable {
         case .modernDark: return "Moderno oscuro"
         case .nord: return "Nord"
         case .terminal: return "Terminal"
+        case .archivo: return "Archivo"
         }
     }
+
+    /// Light or dark depends on the system's appearance.
+    var followsSystem: Bool { self == .system || self == .archivo }
 
     /// Whether the accent color setting changes this theme.
     var usesAccent: Bool {
         switch self {
         case .system, .modernLight, .modernDark, .nord, .terminal: return true
-        case .aqua, .aquaGraphite, .platinum: return false
+        case .aqua, .aquaGraphite, .platinum, .archivo: return false
         }
     }
 }
@@ -165,7 +169,7 @@ enum Appearance {
         for name in ["AppleInterfaceThemeChangedNotification", "AppleColorPreferencesChangedNotification"] {
             dnc.addObserver(forName: Notification.Name(name), object: nil, queue: .main) { _ in
                 let s = savedSettings
-                if s.theme == .system || (s.accent == .system && s.theme.usesAccent) { invalidate() }
+                if s.theme.followsSystem || (s.accent == .system && s.theme.usesAccent) { invalidate() }
             }
         }
     }
