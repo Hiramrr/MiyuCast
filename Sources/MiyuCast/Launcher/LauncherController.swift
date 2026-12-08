@@ -23,6 +23,9 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
     private var resultCount = 0
     /// Diagnostics keep the window open while it is not key.
     var keepOpenOnResign = false
+    /// Set once the user types or moves through the results. Until then a "Tema: …" row that
+    /// merely comes first (in "most used", e.g. right after picking a theme) does not change the look.
+    private(set) var browsing = false
     var onHide: (() -> Void)?
 
     /// Spotlight is only asked after a short pause in typing.
@@ -52,6 +55,7 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
         panel.keyHandler = { [weak self] in self?.handleKey($0) ?? false }
         list.onOpen = { [weak self] in self?.open($0, reveal: false) }
         list.onSelectionChange = { [weak self] in self?.selectionChanged() }
+        list.onUserSelect = { [weak self] in self?.browsing = true }
         list.onContextMenu = { [weak self] in self?.contextMenu(for: $0) }
         IconCache.shared.onLoad = { [weak self] in self?.list.needsDisplay = true }
         relayout()
@@ -60,6 +64,7 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
     var isVisible: Bool { panel.isVisible }
 
     func show() {
+        browsing = false
         engine.rescan()
         field.stringValue = ""
         queryChanged()
@@ -79,6 +84,12 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
         engine.frecency.saveIfNeeded()
         list.rows = []
         onHide?()
+    }
+
+    /// Moves the selection on the user's behalf (arrows, ⌃N/⌃P…).
+    func browse(_ d: Int) {
+        browsing = true
+        list.move(d)
     }
 
     private func positionOnActiveScreen() {
@@ -106,6 +117,7 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
     private func queryChanged() {
         let text = field.stringValue
         root.showsPlaceholder = text.isEmpty
+        if !text.isEmpty { browsing = true }
         query = Query(text)
         fileItems = []
         tailItems = []
@@ -175,7 +187,7 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
     func updatePreview() {
         guard panel.isVisible, let item = selectedItem else { preview.hide(); return }
         // Browsing "Tema: …" / "Vista …" results shows that look in this same window.
-        if Appearance.preview(Self.appearancePreview(for: item)) { applyCurrentLook() }
+        if Appearance.preview(browsing ? Self.appearancePreview(for: item) : nil) { applyCurrentLook() }
         if item.kind == .file, let path = item.path, PreviewController.canPreview(path) {
             preview.show(path: path, beside: panel, topY: panel.frame.maxY)
         } else {

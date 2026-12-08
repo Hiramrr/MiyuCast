@@ -13,6 +13,8 @@ final class ResultsView: NSView {
     var onSelectionChange: (() -> Void)?
     private(set) var top = 0
     var onOpen: ((Int) -> Void)?
+    /// The user clicked or scrolled to a row (as opposed to the list being refilled).
+    var onUserSelect: (() -> Void)?
 
     var theme: ThemeRenderer { didSet { needsDisplay = true } }
 
@@ -129,6 +131,7 @@ final class ResultsView: NSView {
         let p = convert(event.locationInWindow, from: nil)
         let idx = top + Int(p.y / Metrics.rowH)
         guard idx < rows.count else { return nil }
+        onUserSelect?()
         selected = idx
         return onContextMenu?(idx)
     }
@@ -137,6 +140,7 @@ final class ResultsView: NSView {
         let p = convert(event.locationInWindow, from: nil)
         let idx = top + Int(p.y / Metrics.rowH)
         guard idx < rows.count else { return }
+        onUserSelect?()
         selected = idx
         if event.clickCount >= 2 { onOpen?(idx) }
     }
@@ -149,6 +153,7 @@ final class ResultsView: NSView {
         guard steps != 0 else { return }
         scrollAccum -= CGFloat(steps)
         top = max(0, min(rows.count - Metrics.maxRows, top - steps))
+        onUserSelect?()
         selected = max(top, min(top + Metrics.maxRows - 1, selected))
         needsDisplay = true
     }

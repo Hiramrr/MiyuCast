@@ -23,16 +23,19 @@ extension LauncherController {
         case KeyCode.escape:
             if !field.stringValue.isEmpty { setQuery("") } else { hide() }
             return true
-        case KeyCode.down: list.move(1); return true
-        case KeyCode.up: list.move(-1); return true
-        case KeyCode.enter, KeyCode.keypadEnter: open(list.selected, reveal: cmd); return true
-        case KeyCode.pageDown: list.move(Metrics.maxRows); return true
-        case KeyCode.pageUp: list.move(-Metrics.maxRows); return true
+        case KeyCode.down: browse(1); return true
+        case KeyCode.up: browse(-1); return true
+        case KeyCode.enter, KeyCode.keypadEnter:
+            // A held ↩ must not open again in the launcher that comes back (e.g. after a theme change).
+            if !e.isARepeat { open(list.selected, reveal: cmd) }
+            return true
+        case KeyCode.pageDown: browse(Metrics.maxRows); return true
+        case KeyCode.pageUp: browse(-Metrics.maxRows); return true
         default: break
         }
         if ctrl, let ch = e.charactersIgnoringModifiers {   // emacs / vim style
-            if ch == "n" || ch == "j" { list.move(1); return true }
-            if ch == "p" || ch == "k" { list.move(-1); return true }
+            if ch == "n" || ch == "j" { browse(1); return true }
+            if ch == "p" || ch == "k" { browse(-1); return true }
         }
         // ⌘⌫ removes the selected result from "most used". Only with an empty query: while
         // typing, ⌘⌫ keeps deleting the text as usual.
@@ -41,7 +44,7 @@ extension LauncherController {
             return true
         }
         if cmd, let ch = e.charactersIgnoringModifiers?.lowercased() {
-            if let d = Int(ch), d >= 1, d <= 9 { open(list.top + d - 1, reveal: false); return true }
+            if let d = Int(ch), d >= 1, d <= 9 { if !e.isARepeat { open(list.top + d - 1, reveal: false) }; return true }
             if ch == "c" && shift { copySelection(); return true }
             if ch == "w" || ch == "q" { hide(); return true }
         }
