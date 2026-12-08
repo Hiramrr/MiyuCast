@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             break
         }
         engine.rescan(force: true)
+        Appearance.observeSystem()
         HotKey.action = { [weak self] in self?.launcher.toggle() }
         applyHotKey()
         statusMenu = StatusMenu(

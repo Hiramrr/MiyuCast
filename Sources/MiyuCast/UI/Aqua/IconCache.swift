@@ -18,10 +18,9 @@ final class IconCache {
         if let img = cache.object(forKey: key) { return img }
         switch spec {
         case .orb(let sym, let color):
-            let img = render(size: size) { r in
-                Aqua.orb(r.insetBy(dx: 2, dy: 2), color)
-                Aqua.symbol(sym, in: r.insetBy(dx: 2, dy: 2), scale: 0.44)
-            }
+            // Command icons depend on the theme; the cache is purged when it changes.
+            let theme = Appearance.theme
+            let img = render(size: size) { r in theme.drawCommandIcon(symbol: sym, color: color, in: r) }
             cache.setObject(img, forKey: key)
             return img
         case .file(let path):

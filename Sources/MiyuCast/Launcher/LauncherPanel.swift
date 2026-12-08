@@ -4,6 +4,9 @@ import AppKit
 /// and lets the controller see key presses before the text field does.
 final class LauncherPanel: NSPanel {
     var keyHandler: ((NSEvent) -> Bool)?
+    /// Diagnostics (`--snapshot`, `--selftest`) turn this off so their windows never take the
+    /// keyboard away from whatever the user is typing in.
+    static var acceptsKeyboard = true
 
     init() {
         super.init(contentRect: NSRect(x: 0, y: 0, width: Metrics.width, height: Metrics.maxHeight),
@@ -19,7 +22,7 @@ final class LauncherPanel: NSPanel {
         animationBehavior = .none
     }
 
-    override var canBecomeKey: Bool { true }
+    override var canBecomeKey: Bool { Self.acceptsKeyboard }
     override var canBecomeMain: Bool { false }
 
     override func sendEvent(_ event: NSEvent) {

@@ -3,20 +3,18 @@ import AppKit
 /// Centers the text line inside the field, for both the placeholder (drawn by the cell)
 /// and typed text (drawn by the field editor, which uses the same drawing rect).
 final class CenteredTextFieldCell: NSTextFieldCell {
-    // Lucida Grande's tall line box sits glyphs high, and the field editor adds its own
-    // 4.5 pt offset; both values were measured on rendered pixels so the caps sit dead center.
-    var drawNudge: CGFloat = 8
-    var editNudge: CGFloat = 3.5
+    /// Per-font corrections measured on rendered pixels (see `ThemeRenderer.fieldDrawNudge`).
+    var drawNudge: CGFloat = 0
+    var editNudge: CGFloat = 0
 
     private func centered(_ rect: NSRect, _ nudge: CGFloat) -> NSRect {
-        let f = font ?? Aqua.font(19)
+        let f = font ?? .systemFont(ofSize: 19)
         let lineH = ceil(f.ascender - f.descender + f.leading)
         var r = rect
         r.origin.y += ((rect.height - lineH) / 2 + nudge).rounded(.down)
         r.size.height = lineH
         return r
     }
-
 
     override func drawInterior(withFrame cellFrame: NSRect, in controlView: NSView) {
         super.drawInterior(withFrame: centered(cellFrame, drawNudge), in: controlView)
@@ -31,29 +29,37 @@ final class CenteredTextFieldCell: NSTextFieldCell {
     }
 }
 
-final class AquaSearchField: NSTextField {
+/// The search text field, borderless; the theme draws the well around it.
+final class SearchField: NSTextField {
+    private var caretColor: NSColor = .controlAccentColor
+
     override class var cellClass: AnyClass? {
         get { CenteredTextFieldCell.self }
         set {}
     }
 
-    override init(frame: NSRect) {
-        super.init(frame: frame)
+    init(theme: ThemeRenderer) {
+        super.init(frame: .zero)
         isBordered = false
         isBezeled = false
         drawsBackground = false
         focusRingType = .none
-        font = Aqua.font(19)
-        textColor = NSColor(hex: 0x161616)
+        font = theme.searchFont
+        textColor = theme.fieldText
+        caretColor = theme.caret
         usesSingleLineMode = true
         cell?.wraps = false
         cell?.isScrollable = true
+        if let c = cell as? CenteredTextFieldCell {
+            c.drawNudge = theme.fieldDrawNudge
+            c.editNudge = theme.fieldEditNudge
+        }
     }
     required init?(coder: NSCoder) { fatalError() }
 
     override func becomeFirstResponder() -> Bool {
         let ok = super.becomeFirstResponder()
-        (currentEditor() as? NSTextView)?.insertionPointColor = Aqua.highlightBlue
+        (currentEditor() as? NSTextView)?.insertionPointColor = caretColor
         return ok
     }
 }

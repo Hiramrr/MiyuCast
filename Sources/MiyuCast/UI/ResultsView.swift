@@ -14,8 +14,16 @@ final class ResultsView: NSView {
     private(set) var top = 0
     var onOpen: ((Int) -> Void)?
 
+    let theme: ThemeRenderer
+
+    init(theme: ThemeRenderer) {
+        self.theme = theme
+        super.init(frame: .zero)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
     override var isFlipped: Bool { true }
-    override var isOpaque: Bool { true }
+    override var isOpaque: Bool { theme.listIsOpaque }
 
     var visibleCount: Int { min(Metrics.maxRows, rows.count) }
     private var scrollable: Bool { rows.count > Metrics.maxRows }
@@ -32,34 +40,35 @@ final class ResultsView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         let w = bounds.width
-        let contentW = scrollable ? w - 16 : w
+        let contentW = scrollable ? w - theme.scrollerReserve : w
+        let rowH = Metrics.rowH
+        let compact = Appearance.settings.density == .compact
         for v in 0..<visibleCount {
             let idx = top + v
-            let r = NSRect(x: 0, y: CGFloat(v) * Metrics.rowH, width: w, height: Metrics.rowH)
-            (idx % 2 == 0 ? NSColor.white : Aqua.rowStripe).setFill()
-            r.fill()
-            drawRow(rows[idx], index: idx, visualIndex: v, in: NSRect(x: 0, y: r.minY, width: contentW, height: r.height))
+            let full = NSRect(x: 0, y: CGFloat(v) * rowH, width: w, height: rowH)
+            let content = NSRect(x: 0, y: full.minY, width: contentW, height: rowH)
+            let sel = idx == selected
+            theme.drawRowBackground(full: full, content: content, index: idx, selected: sel)
+            drawRow(rows[idx], selected: sel, visualIndex: v, in: content, compact: compact)
         }
-        // top edge: dark line + soft inner shadow, like an Aqua scroll view
-        NSColor(hex: 0x9A9A9A).setFill(); NSRect(x: 0, y: 0, width: w, height: 1).fill()
-        NSGradient(starting: NSColor(white: 0, alpha: 0.12), ending: NSColor(white: 0, alpha: 0))!
-            .draw(in: NSRect(x: 0, y: 1, width: w, height: 4), angle: 90)
-        if scrollable { drawScroller(x: w - 15) }
+        theme.drawListEdge(width: w)
+        if scrollable {
+            let maxTop = rows.count - Metrics.maxRows
+            theme.drawScroller(in: bounds, fraction: CGFloat(Metrics.maxRows) / CGFloat(rows.count),
+                               position: maxTop > 0 ? CGFloat(top) / CGFloat(maxTop) : 0)
+        }
     }
 
-    private static let selShadow: NSShadow = {
-        let s = NSShadow()
-        s.shadowColor = NSColor(hex: 0x0A2559, alpha: 0.75)
-        s.shadowOffset = NSSize(width: 0, height: -1)
-        s.shadowBlurRadius = 1.5
-        return s
+    private static let truncating: NSParagraphStyle = {
+        let p = NSMutableParagraphStyle()
+        p.lineBreakMode = .byTruncatingTail
+        return p
     }()
 
-    private func drawRow(_ row: Row, index: Int, visualIndex: Int, in r: NSRect) {
-        let sel = index == selected
-        if sel { Aqua.gel(r.insetBy(dx: 6, dy: 3), radius: 9) }
-
-        let iconRect = NSRect(x: r.minX + 15, y: r.minY + 7, width: 32, height: 32)
+    private func drawRow(_ row: Row, selected sel: Bool, visualIndex: Int, in r: NSRect, compact: Bool) {
+        let iconSize: CGFloat = compact ? 22 : 32
+        let iconRect = NSRect(x: r.minX + (compact ? 13 : 15), y: r.minY + ((r.height - iconSize) / 2).rounded(.down),
+                              width: iconSize, height: iconSize)
         if let img = IconCache.shared.image(for: row.item.icon) {
             img.draw(in: iconRect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         }
@@ -68,58 +77,49 @@ final class ResultsView: NSView {
         var right = r.maxX - 16
         if visualIndex < 9 {
             let sc = "⌘\(visualIndex + 1)"
-            let a: [NSAttributedString.Key: Any] = [.font: Aqua.font(10.5), .foregroundColor: sel ? NSColor(white: 1, alpha: 0.85) : NSColor(hex: 0x9A9A9A)]
+            let a = theme.shortcutAttributes(selected: sel)
             let s = (sc as NSString).size(withAttributes: a)
             (sc as NSString).draw(at: NSPoint(x: right - s.width, y: r.midY - s.height / 2), withAttributes: a)
             right -= s.width + 10
         }
-        right -= Aqua.capsule(row.item.kind.label, rightX: right, midY: r.midY, selected: sel) + 10
+        right -= theme.drawBadge(row.item.kind.label, rightX: right, midY: r.midY, selected: sel) + 10
 
-        let textX = iconRect.maxX + 12
+        let textX = iconRect.maxX + (compact ? 10 : 12)
         let textW = right - textX
-        let para = NSMutableParagraphStyle()
-        para.lineBreakMode = .byTruncatingTail
-        let base: [NSAttributedString.Key: Any] = [
-            .font: Aqua.font(14), .foregroundColor: sel ? NSColor.white : NSColor(hex: 0x1C1C1C), .paragraphStyle: para,
-        ] .merging(sel ? [.shadow: Self.selShadow] : [:]) { a, _ in a }
+        let titleSize: CGFloat = compact ? 13 : 14
+        var base = theme.titleAttributes(size: titleSize, selected: sel)
+        base[.paragraphStyle] = Self.truncating
         let title = NSMutableAttributedString(string: row.item.title, attributes: base)
         if !row.highlight.isEmpty {
+            let match = theme.matchAttributes(size: titleSize, selected: sel)
             var ci = 0
             var idx = row.item.title.startIndex
             while idx < row.item.title.endIndex {
                 let next = row.item.title.index(after: idx)
-                if row.highlight.contains(ci) {
-                    let nr = NSRange(idx..<next, in: row.item.title)
-                    title.addAttribute(.font, value: Aqua.font(14, bold: true), range: nr)
-                    if !sel { title.addAttribute(.foregroundColor, value: Aqua.highlightBlue, range: nr) }
-                }
+                if row.highlight.contains(ci) { title.addAttributes(match, range: NSRange(idx..<next, in: row.item.title)) }
                 ci += 1
                 idx = next
             }
         }
-        title.draw(with: NSRect(x: textX, y: r.minY + 6, width: textW, height: 19), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
-        let sub = NSAttributedString(string: row.item.subtitle, attributes: [
-            .font: Aqua.font(10.5), .foregroundColor: sel ? NSColor(white: 1, alpha: 0.9) : NSColor(hex: 0x808080), .paragraphStyle: para,
-        ].merging(sel ? [.shadow: Self.selShadow] : [:]) { a, _ in a })
-        sub.draw(with: NSRect(x: textX, y: r.minY + 25, width: textW, height: 15), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
-    }
+        var subAttrs = theme.subtitleAttributes(size: compact ? 11 : 10.5, selected: sel)
+        subAttrs[.paragraphStyle] = Self.truncating
+        let sub = NSAttributedString(string: row.item.subtitle, attributes: subAttrs)
+        let opts: NSString.DrawingOptions = [.usesLineFragmentOrigin, .truncatesLastVisibleLine]
 
-    /// Classic Aqua scroller: pinstriped track with a blue gel thumb.
-    private func drawScroller(x: CGFloat) {
-        let h = bounds.height
-        let track = NSRect(x: x, y: 4, width: 11, height: h - 8)
-        let tp = NSBezierPath(roundedRect: track, xRadius: 5.5, yRadius: 5.5)
-        Aqua.gradient([(0xC9C9C9, 0), (0xF4F4F4, 0.4), (0xFFFFFF, 1)]).draw(in: tp, angle: 0)
-        NSColor(hex: 0xA8A8A8).setStroke(); tp.lineWidth = 0.8; tp.stroke()
-        let frac = CGFloat(Metrics.maxRows) / CGFloat(rows.count)
-        let th = max(24, track.height * frac)
-        let maxTop = rows.count - Metrics.maxRows
-        let ty = track.minY + (track.height - th) * (maxTop > 0 ? CGFloat(top) / CGFloat(maxTop) : 0)
-        let thumb = NSRect(x: x + 0.5, y: ty, width: 10, height: th)
-        let p = NSBezierPath(roundedRect: thumb, xRadius: 5, yRadius: 5)
-        Aqua.blueGelSide.draw(in: p, angle: 0)
-        Aqua.gloss.draw(in: NSBezierPath(roundedRect: NSRect(x: thumb.minX + 2, y: thumb.minY + 3, width: 3.5, height: thumb.height - 6), xRadius: 1.75, yRadius: 1.75), angle: 0)
-        NSColor(hex: 0x2457AE).setStroke(); p.lineWidth = 0.8; p.stroke()
+        if compact {
+            // One line: title, then the subtitle in the room left.
+            let tw = min(ceil(title.size().width) + 1, textW)
+            let th = title.size().height
+            title.draw(with: NSRect(x: textX, y: r.midY - th / 2, width: tw, height: th + 1), options: opts)
+            let sx = textX + tw + 10
+            if right - sx > 40 {
+                let sh = sub.size().height
+                sub.draw(with: NSRect(x: sx, y: r.midY - sh / 2 + 1, width: right - sx, height: sh + 1), options: opts)
+            }
+        } else {
+            title.draw(with: NSRect(x: textX, y: r.minY + 6, width: textW, height: 19), options: opts)
+            sub.draw(with: NSRect(x: textX, y: r.minY + 25, width: textW, height: 15), options: opts)
+        }
     }
 
     override func mouseDown(with event: NSEvent) {

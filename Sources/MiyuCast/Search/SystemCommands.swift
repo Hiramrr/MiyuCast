@@ -4,7 +4,24 @@ import MiyuCore
 /// Built-in commands (lock, sleep, dark mode…) and System Settings panes.
 enum SystemCommands {
     static func build(reindex: @escaping () -> Void) -> [Item] {
-        commands(reindex: reindex) + settingsPanes()
+        commands(reindex: reindex) + appearanceCommands() + settingsPanes()
+    }
+
+    /// "Tema: Terminal", "Vista compacta"…: change the look from the launcher itself; it
+    /// reopens at once with the new look.
+    private static func appearanceCommands() -> [Item] {
+        let themes = ThemeID.allCases.map { id in
+            Item(id: "theme:" + id.rawValue, title: "Tema: \(id.name)", subtitle: "Apariencia de MiyuCast", kind: .command,
+                 aliases: ["tema " + id.name, "theme " + id.rawValue, "apariencia"], icon: .orb(symbol: "paintpalette.fill", color: .purple),
+                 action: .run { Appearance.update(reopen: true) { $0.theme = id } })
+        }
+        let densities = Density.allCases.map { d in
+            Item(id: "density:" + d.rawValue, title: "Vista \(d.name.lowercased())", subtitle: "Apariencia de MiyuCast · alto de las filas",
+                 kind: .command, aliases: ["densidad " + d.name, d == .compact ? "compact" : "comfortable"],
+                 icon: .orb(symbol: d == .compact ? "list.dash" : "list.bullet.rectangle", color: .purple),
+                 action: .run { Appearance.update(reopen: true) { $0.density = d } })
+        }
+        return themes + densities
     }
 
     private static func commands(reindex: @escaping () -> Void) -> [Item] {

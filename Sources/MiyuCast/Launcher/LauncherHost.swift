@@ -11,6 +11,18 @@ final class LauncherHost {
 
     init(engine: SearchEngine) {
         self.engine = engine
+        NotificationCenter.default.addObserver(forName: Appearance.didChange, object: nil, queue: .main) { [weak self] note in
+            self?.rebuild(reopen: note.userInfo?["reopen"] as? Bool ?? false)
+        }
+    }
+
+    /// The theme or layout changed: throw the window away; the next show builds a new one.
+    private func rebuild(reopen: Bool) {
+        let wasVisible = isVisible
+        current?.hide()
+        release()
+        IconCache.shared.purge()
+        if reopen || wasVisible { DispatchQueue.main.async { self.show() } }
     }
 
     var controller: LauncherController {

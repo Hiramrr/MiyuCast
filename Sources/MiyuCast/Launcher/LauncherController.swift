@@ -5,9 +5,12 @@ import MiyuCore
 /// Keyboard handling is in LauncherController+Keyboard.swift.
 final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate {
     let panel = LauncherPanel()
-    let root: AquaRootView
-    let field: AquaSearchField
+    let theme: ThemeRenderer
+    let root: LauncherRootView
+    let field: SearchField
     let list: ResultsView
+    /// Behind-window blur for themes that use it; sized to the painted part of the window.
+    private var blur: NSVisualEffectView?
     let preview = PreviewController()
     let engine: SearchEngine
     private let files = FileSearcher()
@@ -27,11 +30,29 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
 
     init(engine: SearchEngine) {
         self.engine = engine
-        root = AquaRootView(frame: NSRect(x: 0, y: 0, width: Metrics.width, height: Metrics.maxHeight))
-        field = AquaSearchField(frame: .zero)
-        list = ResultsView(frame: .zero)
+        theme = Appearance.theme
+        let frame = NSRect(x: 0, y: 0, width: Metrics.width, height: Metrics.maxHeight)
+        root = LauncherRootView(frame: frame, theme: theme)
+        field = SearchField(theme: theme)
+        list = ResultsView(theme: theme)
         super.init()
-        panel.contentView = root
+        panel.appearance = theme.appearance
+        if let material = theme.blurMaterial, theme.usesBlur {
+            let container = NSView(frame: frame)
+            let fx = NSVisualEffectView(frame: frame)
+            fx.material = material
+            fx.blendingMode = .behindWindow
+            fx.state = .active
+            fx.appearance = theme.appearance
+            fx.maskImage = Self.roundedMask(radius: theme.cornerRadius)
+            container.addSubview(fx)
+            root.autoresizingMask = [.width, .height]
+            container.addSubview(root)
+            panel.contentView = container
+            blur = fx
+        } else {
+            panel.contentView = root
+        }
         root.addSubview(list)
         root.addSubview(field)
         field.delegate = self
@@ -158,9 +179,25 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
         list.isHidden = rows == 0
         let well = root.wellRect
         // The field fills the whole well; CenteredTextFieldCell centers the text line inside it.
-        field.frame = NSRect(x: well.minX + 38, y: well.minY + 2, width: well.width - 52, height: well.height - 4)
+        let inset = theme.fieldInsets
+        field.frame = NSRect(x: well.minX + inset.left, y: well.minY + 2, width: well.width - inset.left - inset.right, height: well.height - 4)
         root.placeholderX = field.frame.minX + 2   // the field editor's line fragment padding
+        // The container is not flipped: the painted top part starts at maxHeight - h.
+        blur?.frame = NSRect(x: 0, y: Metrics.maxHeight - h, width: Metrics.width, height: h)
         if changed { root.needsDisplay = true; panel.invalidateShadow() }
+    }
+
+    /// Stretchable rounded-rect mask for the blur view.
+    private static func roundedMask(radius: CGFloat) -> NSImage {
+        let edge = radius * 2 + 1
+        let img = NSImage(size: NSSize(width: edge, height: edge), flipped: false) { r in
+            NSColor.black.setFill()
+            NSBezierPath(roundedRect: r, xRadius: radius, yRadius: radius).fill()
+            return true
+        }
+        img.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
+        img.resizingMode = .stretch
+        return img
     }
 
     // MARK: - Acting on results

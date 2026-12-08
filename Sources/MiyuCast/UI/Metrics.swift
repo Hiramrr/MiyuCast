@@ -1,13 +1,13 @@
 import AppKit
 
-/// Launcher layout, in points.
+/// Launcher layout, in points. Depends on the theme (chrome) and the density/rows settings.
 enum Metrics {
     static let width: CGFloat = 680
-    static let titleH: CGFloat = 26
-    static let searchH: CGFloat = 62
-    static let rowH: CGFloat = 46
-    static let footerH: CGFloat = 30
-    static let maxRows = 8
-    static let radius: CGFloat = 11
-    static let maxHeight = titleH + searchH + CGFloat(maxRows) * rowH + footerH
+    static var titleH: CGFloat { Appearance.theme.titleBarHeight }
+    static var searchH: CGFloat { Appearance.theme.searchHeight }
+    static var footerH: CGFloat { Appearance.theme.footerHeight }
+    static var radius: CGFloat { Appearance.theme.cornerRadius }
+    static var rowH: CGFloat { Appearance.settings.density.rowHeight }
+    static var maxRows: Int { Appearance.settings.visibleRows }
+    static var maxHeight: CGFloat { titleH + searchH + CGFloat(maxRows) * rowH + footerH }
 }

@@ -7,6 +7,7 @@ enum Diagnostics {
     /// Simulates a session (show, type several queries, hide) and prints memory use.
     /// Queries can be overridden with MIYU_Q="a,b,c".
     static func selfTest(engine: SearchEngine, launcher: LauncherHost) {
+        LauncherPanel.acceptsKeyboard = false
         engine.rescanSync()
         let tc = DispatchTime.now().uptimeNanoseconds
         let controller = launcher.controller
@@ -45,9 +46,12 @@ enum Diagnostics {
 
     /// Renders the launcher (and the side preview, if shown) to PNG without showing it on screen.
     static func snapshot(engine: SearchEngine, launcher: LauncherHost, to path: String, query: String) {
+        Appearance.allowsBlur = false   // blur cannot be captured; draw the solid background
+        LauncherPanel.acceptsKeyboard = false
         engine.rescanSync()
         let controller = launcher.controller
         controller.keepOpenOnResign = true
+        controller.panel.makeFirstResponder(controller.field)   // field editor, without taking key focus
         controller.setQuery(query)
         controller.panel.setFrameOrigin(NSPoint(x: -5000, y: -5000))
         controller.panel.orderFrontRegardless()

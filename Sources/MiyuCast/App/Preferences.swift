@@ -16,6 +16,26 @@ enum Preferences {
         set { defaults.set(newValue, forKey: "loginConfigured") }
     }
 
+    static var theme: ThemeID {
+        get { defaults.string(forKey: "theme").flatMap(ThemeID.init) ?? .aqua }
+        set { defaults.set(newValue.rawValue, forKey: "theme") }
+    }
+
+    static var accent: AccentChoice {
+        get { defaults.string(forKey: "accent").flatMap(AccentChoice.init) ?? .system }
+        set { defaults.set(newValue.rawValue, forKey: "accent") }
+    }
+
+    static var density: Density {
+        get { defaults.string(forKey: "density").flatMap(Density.init) ?? .comfortable }
+        set { defaults.set(newValue.rawValue, forKey: "density") }
+    }
+
+    static var visibleRows: Int {
+        get { let n = defaults.integer(forKey: "visibleRows"); return Appearance.visibleRowOptions.contains(n) ? n : 8 }
+        set { defaults.set(newValue, forKey: "visibleRows") }
+    }
+
     /// Set after the launcher was shown once on first run.
     static var welcomed: Bool {
         get { defaults.bool(forKey: "welcomed") }
