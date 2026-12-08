@@ -28,13 +28,9 @@ public enum ItemKind {
         }
     }
 
-    /// Whether opening it teaches frecency (one-off results like a calculation do not).
-    public var remembers: Bool {
-        switch self {
-        case .calc, .web, .url: return false
-        default: return true
-        }
-    }
+    /// Whether opening it teaches frecency (a calculation is one-off; everything else,
+    /// including files, links and web searches, is remembered).
+    public var remembers: Bool { self != .calc }
 }
 
 public enum OrbColor {

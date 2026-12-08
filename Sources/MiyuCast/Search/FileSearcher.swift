@@ -78,7 +78,7 @@ final class FileSearcher {
         return top.items.map { Self.makeItem(path: $0.value.path, isDir: $0.value.isDir) }
     }
 
-    private static func makeItem(path: String, isDir: Bool) -> Item {
+    static func makeItem(path: String, isDir: Bool) -> Item {
         let parent = (path as NSString).deletingLastPathComponent
         return Item(id: path, title: (path as NSString).lastPathComponent, subtitle: (parent as NSString).abbreviatingWithTildeInPath,
                     kind: isDir ? .folder : .file, icon: isDir ? .file(path) : .thumbnail(path),

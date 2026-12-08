@@ -11,16 +11,27 @@ enum QuickResults {
     }
 
     static func link(_ text: String) -> Item? {
-        guard let url = urlLike(text) else { return nil }
-        return Item(id: "url", title: "Abrir \(url.absoluteString)", subtitle: "Navegador predeterminado", kind: .url,
-                    icon: .orb(symbol: "safari.fill", color: .teal), action: .open(url))
+        urlLike(text).map(link(url:))
     }
 
+    static func link(url: URL) -> Item {
+        let host = url.host ?? url.absoluteString
+        return Item(id: "url:" + url.absoluteString, title: "Abrir \(url.absoluteString)", subtitle: "Navegador predeterminado", kind: .url,
+                    aliases: [host], icon: .orb(symbol: "safari.fill", color: .teal), action: .open(url))
+    }
+
+    /// Each search text gets its own id, so the ones you repeat are remembered.
     static func webSearch(_ text: String) -> Item {
         var comps = URLComponents(string: "https://www.google.com/search")!
         comps.queryItems = [URLQueryItem(name: "q", value: text)]
-        return Item(id: "web", title: "Buscar «\(text)» en Google", subtitle: "Web", kind: .web,
-                    icon: .orb(symbol: "globe", color: .blue), action: .open(comps.url!))
+        return Item(id: webPrefix + text.lowercased(), title: "Buscar «\(text)» en Google", subtitle: "Web", kind: .web,
+                    aliases: [text], icon: .orb(symbol: "globe", color: .blue), action: .open(comps.url!))
+    }
+
+    private static let webPrefix = "web:"
+
+    static func searchText(ofWebID id: String) -> String? {
+        id.hasPrefix(webPrefix) ? String(id.dropFirst(webPrefix.count)) : nil
     }
 
     /// "github.com", "https://…": something that looks like a web address.

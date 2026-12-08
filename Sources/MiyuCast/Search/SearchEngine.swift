@@ -9,6 +9,8 @@ final class SearchEngine {
     private let ranker = Ranker()
     private var apps: [Item] = []
     private var commands: [Item] = []
+    /// Files, folders, links and web searches the user opened, rebuilt from Frecency.
+    private var remembered: [Item] = []
     private var signature = ""
     private(set) var lastScan = Date.distantPast
     private var scanning = false
@@ -19,13 +21,42 @@ final class SearchEngine {
 
     init() {
         commands = SystemCommands.build(reindex: { [weak self] in self?.rescan(force: true) })
-        rebuildIndex()
+        refreshRemembered()
+        importLegacyHistory()
+    }
+
+    private func importLegacyHistory() {
+        let ids = frecency.recordedIDs
+        let known = Set(frecency.rememberedItems.map(\.id))
+        DispatchQueue.global(qos: .utility).async {
+            let found = RememberedItems.fromLegacyHistory(ids: ids, known: known)
+            guard !found.isEmpty else { return }
+            DispatchQueue.main.async {
+                found.forEach(self.frecency.remember)
+                self.frecency.saveIfNeeded()
+                self.refreshRemembered()
+            }
+        }
     }
 
     var items: [Item] { index.items }
 
     private func rebuildIndex() {
-        index = SearchIndex(items: apps + commands)
+        index = SearchIndex(items: apps + commands + remembered)
+    }
+
+    private func refreshRemembered() {
+        remembered = frecency.rememberedItems.compactMap(RememberedItems.item(from:))
+        rebuildIndex()
+    }
+
+    /// The user opened `item` after typing `query`: learn from it. Files, links and web
+    /// searches join the in-memory index, so next time they show up instantly.
+    func record(_ item: Item, query: String) {
+        guard item.kind.remembers else { return }
+        frecency.record(id: item.id, query: query)
+        if let r = RememberedItems.record(for: item, query: query) { frecency.remember(r) }
+        refreshRemembered()   // new item, and frecency changed the order
     }
 
     /// Re-scans in the background only when an app folder changed (or every 30 min).
@@ -34,15 +65,18 @@ final class SearchEngine {
         scanning = true
         let oldSig = signature
         let stale = Date().timeIntervalSince(lastScan) > Self.maxIndexAge
+        let rememberedNow = frecency.rememberedItems
         DispatchQueue.global(qos: .utility).async {
             let sig = AppScanner.signature()
             let apps: [Item]? = (force || stale || sig != oldSig) ? AppScanner.scan() : nil
+            let gone = RememberedItems.missing(rememberedNow)
             DispatchQueue.main.async {
                 if let apps {
                     self.apps = apps
                     self.signature = sig
-                    self.rebuildIndex()
                 }
+                gone.forEach(self.frecency.forget)
+                if apps != nil || !gone.isEmpty { self.refreshRemembered() }
                 self.lastScan = Date()
                 self.scanning = false
                 completion?()
@@ -52,7 +86,7 @@ final class SearchEngine {
 
     func rescanSync() {
         apps = AppScanner.scan()
-        rebuildIndex()
+        refreshRemembered()
         lastScan = Date()
     }
 

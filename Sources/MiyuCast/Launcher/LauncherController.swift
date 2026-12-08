@@ -20,6 +20,7 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
     private var fileItems: [Item] = []
     private var tailItems: [Item] = []
     private var lastMicros: Double = 0
+    private var resultCount = 0
     /// Diagnostics keep the window open while it is not key.
     var keepOpenOnResign = false
     var onHide: (() -> Void)?
@@ -143,7 +144,12 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
     }
 
     private func publish(keepSelection: Bool) {
-        let all = mainItems + fileItems + tailItems
+        // Remembered files, links and searches are already in the main results: drop the
+        // copies Spotlight and the quick results bring.
+        var seen = Set<String>()
+        let all = (mainItems + fileItems + tailItems).filter { seen.insert($0.id).inserted }
+        let tailIDs = Set(tailItems.map(\.id))
+        resultCount = all.filter { !tailIDs.contains($0.id) }.count
         let previous = list.selected
         list.rows = all.prefix(Self.maxListedRows).map { .init(item: $0, highlight: engine.highlight(query, $0)) }
         if keepSelection { list.selected = min(previous, max(0, list.rows.count - 1)) }
@@ -152,8 +158,8 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
     }
 
     private func statusText() -> String {
-        let n = mainItems.count + fileItems.count
-        if query.isEmpty { return n == 0 ? "Escribe para buscar" : "Recientes" }
+        let n = resultCount
+        if query.isEmpty { return n == 0 ? "Escribe para buscar" : "Lo que más usas" }
         let speed = lastMicros < 1000 ? String(format: "%.0f µs", lastMicros) : String(format: "%.1f ms", lastMicros / 1000)
         return "\(n) resultado\(n == 1 ? "" : "s") · \(speed)"
     }
@@ -205,7 +211,7 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
     func open(_ index: Int, reveal: Bool) {
         guard index >= 0, index < list.rows.count else { return }
         let item = list.rows[index].item
-        if item.kind.remembers { engine.frecency.record(id: item.id, query: query.normalized) }
+        engine.record(item, query: query.normalized)
         hide()
         ItemActions.perform(item, reveal: reveal)
     }

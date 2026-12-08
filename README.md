@@ -21,6 +21,22 @@ Atajo por defecto: **⌥ Espacio** (se cambia desde el ícono de la barra de men
 | ↑ ↓ · ⌃N ⌃P · ⌃J ⌃K | Moverse |
 | esc | Borrar la búsqueda / cerrar |
 
+## Apariencia
+
+Desde el ícono de la barra de menús → **Apariencia**, o escribiendo «tema» en el propio lanzador:
+
+- **Temas**: Aqua, Aqua Grafito, Platinum (Mac OS 9), Moderno claro/oscuro (con desenfoque) o según el
+  sistema, Nord y Terminal (fósforo con líneas de barrido).
+- **Color de acento** (temas modernos y Nord; en Terminal cambia el color del fósforo: verde, ámbar…).
+- **Densidad** cómoda o compacta y **resultados visibles** (5, 8, 10 o 12).
+
+## Memoria
+
+MiyuCast aprende de lo que abres: apps, comandos, **archivos, carpetas, enlaces y búsquedas web**.
+Lo que más usas aparece al abrir el lanzador sin escribir nada, y al teclear sale de memoria al instante
+(sin esperar a Spotlight), por encima de lo demás. También recuerda qué elegiste para cada cosa que
+tecleaste, así «c» acaba siendo *tu* Chrome o *tu* Calendario. Los archivos que ya no existen se olvidan solos.
+
 ## Qué busca
 
 - **Apps** (`/Applications`, `/System/Applications`, `~/Applications`), también por su nombre en español: "calculadora", "ajustes".
@@ -56,7 +72,9 @@ Sources/
     App/               main (modos de arranque), AppDelegate, StatusMenu, HotKey, Preferences
     Search/            SearchEngine (mantiene el índice), AppScanner, SystemCommands, FileSearcher (Spotlight), QuickResults
     Launcher/          LauncherController (+Keyboard), LauncherHost (crea/libera la ventana), LauncherPanel, ItemActions
-    UI/                Metrics, AquaRootView, AquaSearchField, ResultsView, Aqua/ (dibujo, IconCache), Preview/
+    Search/RememberedItems  archivos/enlaces/búsquedas recordados ↔ Item
+    UI/                Metrics, LauncherRootView, SearchField, ResultsView, Aqua/ (dibujo, IconCache), Preview/
+      Theme/           Appearance (ajustes), ThemeRenderer (estilo plano) + Aqua/Platinum/Terminal, Themes (paletas)
     Diagnostics/       --bench, --bench-core, --selftest, --snapshot, --iconset
 Tests/MiyuCoreTests/   swift test
 core-rs/               port del núcleo en Rust (solo para comparar)

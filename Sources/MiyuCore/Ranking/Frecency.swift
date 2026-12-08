@@ -1,23 +1,78 @@
 import Foundation
 
+/// A result that does not live in the in-memory catalog (a file, folder, link or web search),
+/// saved when it is opened so it can be offered again instantly, without asking Spotlight.
+public struct RememberedItem: Codable, Equatable {
+    public enum Kind: String, Codable { case file, folder, url, web }
+
+    public let id: String
+    public let title: String
+    public let subtitle: String
+    public let kind: Kind
+    /// Path for files and folders, URL for links and web searches.
+    public let target: String
+    /// What was searched (web searches), so it can be found by that text too.
+    public let query: String?
+
+    public init(id: String, title: String, subtitle: String, kind: Kind, target: String, query: String? = nil) {
+        self.id = id
+        self.title = title
+        self.subtitle = subtitle
+        self.kind = kind
+        self.target = target
+        self.query = query
+    }
+}
+
 /// Learns from what you open: frecency (frequency × recency, Firefox style) plus
 /// a "query memory" that remembers which result you picked for each typed prefix,
-/// so "c" becomes *your* Chrome (or Calendar) after a couple of uses.
+/// so "c" becomes *your* Chrome (or Calendar) after a couple of uses. Files, links and web
+/// searches you open are remembered too (`RememberedItem`).
 public final class Frecency {
     private let defaults: UserDefaults
     private var uses: [String: [Double]]            // id -> [count, lastUsedEpoch]
     private var learned: [String: [String: Int]]    // query prefix -> id -> picks
+    private var remembered: [String: RememberedItem]
     private var boostCache: [String: Float] = [:]
     private var dirty = false
 
     static let usesKey = "uses"
     static let learnedKey = "learned"
+    static let rememberedKey = "remembered"
+    /// Remembered results kept in the catalog (the most used ones).
+    public static let maxRemembered = 300
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         uses = defaults.dictionary(forKey: Self.usesKey) as? [String: [Double]] ?? [:]
         learned = defaults.dictionary(forKey: Self.learnedKey) as? [String: [String: Int]] ?? [:]
+        remembered = defaults.data(forKey: Self.rememberedKey)
+            .flatMap { try? JSONDecoder().decode([String: RememberedItem].self, from: $0) } ?? [:]
         rebuild()
+    }
+
+    /// Keeps what is needed to show this result again. Call it together with `record`.
+    public func remember(_ item: RememberedItem) {
+        guard remembered[item.id] != item else { return }
+        remembered[item.id] = item
+        dirty = true
+    }
+
+    /// Drops a remembered result (e.g. the file was deleted) and its history.
+    public func forget(_ id: String) {
+        guard remembered[id] != nil || uses[id] != nil else { return }
+        remembered[id] = nil
+        uses[id] = nil
+        dirty = true
+        rebuild()
+    }
+
+    /// Every id with a usage history.
+    public var recordedIDs: [String] { Array(uses.keys) }
+
+    /// Remembered results, most used first.
+    public var rememberedItems: [RememberedItem] {
+        Array(remembered.values.sorted { boost($0.id) > boost($1.id) }.prefix(Self.maxRemembered))
     }
 
     private func weight(age: Double) -> Double {
@@ -75,6 +130,7 @@ public final class Frecency {
         }
         if uses.count > 2000 {
             uses = uses.filter { now - $0.value[1] < 180 * 86400 }
+            remembered = remembered.filter { uses[$0.key] != nil }
         }
         dirty = true
         rebuild()
@@ -88,6 +144,7 @@ public final class Frecency {
         guard dirty else { return }
         defaults.set(uses, forKey: Self.usesKey)
         defaults.set(learned, forKey: Self.learnedKey)
+        if let data = try? JSONEncoder().encode(remembered) { defaults.set(data, forKey: Self.rememberedKey) }
         dirty = false
     }
 }
