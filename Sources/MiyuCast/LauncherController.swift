@@ -7,6 +7,7 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
     let list: ResultsView
     let engine: SearchEngine
     private let files = FileSearcher()
+    let preview = PreviewController()
     private var fileTimer: Timer?
     private var query = Query("")
     private var mainItems: [Item] = []
@@ -29,6 +30,7 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
         panel.delegate = self
         panel.keyHandler = { [weak self] in self?.handleKey($0) ?? false }
         list.onOpen = { [weak self] in self?.open($0, reveal: false) }
+        list.onSelectionChange = { [weak self] in self?.updatePreview() }
         IconCache.shared.onLoad = { [weak self] in self?.list.needsDisplay = true }
         relayout()
     }
@@ -44,10 +46,12 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
         positionOnActiveScreen()
         panel.makeKeyAndOrderFront(nil)
         panel.makeFirstResponder(field)
+        updatePreview()
     }
 
     func hide() {
         guard panel.isVisible else { return }
+        preview.hide()
         panel.orderOut(nil)
         files.cancel()
         fileTimer?.invalidate()
@@ -139,6 +143,14 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
         root.status = query.isEmpty ? (n == 0 ? "Escribe para buscar" : "Recientes")
                                     : "\(n) resultado\(n == 1 ? "" : "s") · \(speed)"
         relayout()
+    }
+
+    /// Shows the side preview when the selected result is an image, PDF or video.
+    func updatePreview() {
+        guard panel.isVisible, list.selected < list.rows.count else { preview.hide(); return }
+        let item = list.rows[list.selected].item
+        guard item.kind == .file, let path = item.path, PreviewController.canPreview(path) else { preview.hide(); return }
+        preview.show(path: path, beside: panel, topY: panel.frame.maxY)
     }
 
     private func relayout() {

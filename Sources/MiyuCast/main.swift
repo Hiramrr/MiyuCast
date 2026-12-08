@@ -197,6 +197,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { exit(1) }
             v.cacheDisplay(in: v.bounds, to: rep)
             try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+            let pv = self.controller.preview
+            if pv.isVisible, let prep = pv.view.bitmapImageRepForCachingDisplay(in: pv.view.bounds) {
+                pv.view.cacheDisplay(in: pv.view.bounds, to: prep)
+                try? prep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path + "-preview.png"))
+            }
             print(String(format: "snapshot ok · footprint %.1f MB", memoryFootprintMB()))
             exit(0)
         }
