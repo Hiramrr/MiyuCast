@@ -28,7 +28,7 @@ final class SearchEngine {
     private func importLegacyHistory() {
         let ids = frecency.recordedIDs
         let known = Set(frecency.rememberedItems.map(\.id))
-        DispatchQueue.global(qos: .utility).async {
+        WorkQueues.maintenance.async {   // one-off, nobody waits for it
             let found = RememberedItems.fromLegacyHistory(ids: ids, known: known)
             guard !found.isEmpty else { return }
             DispatchQueue.main.async {
@@ -81,7 +81,7 @@ final class SearchEngine {
         let oldSig = signature
         let stale = Date().timeIntervalSince(lastScan) > Self.maxIndexAge
         let rememberedNow = frecency.rememberedItems
-        DispatchQueue.global(qos: .utility).async {
+        WorkQueues.catalog.async {   // keeps results fresh; the user never waits for it
             let sig = AppScanner.signature()
             let apps: [Item]? = (force || stale || sig != oldSig) ? AppScanner.scan() : nil
             let gone = RememberedItems.missing(rememberedNow)

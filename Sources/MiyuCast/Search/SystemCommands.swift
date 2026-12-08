@@ -87,11 +87,13 @@ enum SystemActions {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: path)
         p.arguments = args
+        p.qualityOfService = WorkQueues.processQoS   // the user just asked for it
         try? p.run()
     }
 
     static func appleScript(_ src: String) {
-        DispatchQueue.global(qos: .userInitiated).async {
+        // Serial: NSAppleScript is not meant to run on several threads at once.
+        WorkQueues.systemActions.async {
             var err: NSDictionary?
             NSAppleScript(source: src)?.executeAndReturnError(&err)
         }
