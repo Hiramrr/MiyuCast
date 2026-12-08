@@ -1,0 +1,19 @@
+[package]
+name = "miyucast-core"
+version = "0.1.0"
+edition = "2021"
+description = "Núcleo de búsqueda de MiyuCast (fuzzy fzy + calculadora) en Rust, con API C para Swift"
+
+[lib]
+name = "miyucast_core"
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+unicode-normalization = "0.1"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = false

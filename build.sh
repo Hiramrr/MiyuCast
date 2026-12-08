@@ -4,6 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+(cd core-rs && cargo build --release --quiet)
 swift build -c release
 APP=build/MiyuCast.app
 rm -rf "$APP" build/AppIcon.iconset

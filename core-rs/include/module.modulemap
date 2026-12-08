@@ -1,0 +1,5 @@
+module CMiyuCore {
+    header "miyu_core.h"
+    link "miyucast_core"
+    export *
+}

@@ -206,6 +206,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 // MARK: - Entry point
 
 let args = CommandLine.arguments
+if args.contains("--bench-core") {
+    CoreBench.run()
+    exit(0)
+}
 if args.contains("--bench") {
     Bench.run()
     exit(0)
