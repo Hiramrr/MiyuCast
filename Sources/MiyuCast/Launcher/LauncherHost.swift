@@ -8,6 +8,8 @@ final class LauncherHost {
     private var releaseTimer: Timer?
 
     static let releaseDelay: TimeInterval = 20
+    /// The release does not need to be punctual: let macOS fire it together with other timers.
+    static let releaseTolerance: TimeInterval = 5
 
     init(engine: SearchEngine) {
         self.engine = engine
@@ -55,5 +57,6 @@ final class LauncherHost {
         releaseTimer = Timer.scheduledTimer(withTimeInterval: Self.releaseDelay, repeats: false) { [weak self] _ in
             self?.release()
         }
+        releaseTimer?.tolerance = Self.releaseTolerance
     }
 }

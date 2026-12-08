@@ -1,38 +1,41 @@
 import CoreServices
 import Foundation
 import MiyuCore
+import os
 
 /// Searches files through the Spotlight index (already maintained by macOS, so MiyuCast
 /// keeps no file index in RAM). Uses the low-level MDQuery API with a hard result cap,
 /// word-prefix matching (served straight from the index) and re-ranks with the fuzzy scorer.
 final class FileSearcher {
-    private let queue = DispatchQueue(label: "miyucast.files", qos: .userInitiated)
+    private let queue = WorkQueues.spotlight
     private let matcher = FuzzyMatcher()   // only touched on `queue`
-    private var generation = 0
+    /// Bumped on the main thread at every keystroke, read from `queue` to drop stale searches.
+    /// An unfair lock (not `main.sync`): the Spotlight queue never blocks on the busy main
+    /// thread, and the lock's owner inherits the priority of whoever waits for it.
+    private let generation = OSAllocatedUnfairLock(initialState: 0)
 
     static let maxSpotlightResults = 80
 
-    func cancel() { generation += 1 }
+    func cancel() { generation.withLock { $0 += 1 } }
 
     func search(_ text: String, limit: Int = 6, completion: @escaping ([Item]) -> Void) {
-        generation += 1
-        let gen = generation
+        let gen = generation.withLock { $0 += 1; return $0 }
         let tokens = text.split(separator: " ").map { Self.escape(String($0)) }.filter { !$0.isEmpty }
         guard !tokens.isEmpty else { completion([]); return }
 
         queue.async { [weak self] in
             guard let self else { return }
             // Bail out early if the user kept typing.
-            var stale = false
-            DispatchQueue.main.sync { stale = gen != self.generation }
-            if stale { return }
+            guard self.isCurrent(gen) else { return }
 
             let items = self.run(tokens: tokens, query: Query(text), limit: limit)
             DispatchQueue.main.async {
-                if gen == self.generation { completion(items) }
+                if self.isCurrent(gen) { completion(items) }
             }
         }
     }
+
+    private func isCurrent(_ gen: Int) -> Bool { generation.withLock { $0 == gen } }
 
     private static func escape(_ token: String) -> String {
         var t = token
