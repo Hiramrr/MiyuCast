@@ -44,16 +44,23 @@ final class SearchField: NSTextField {
         isBezeled = false
         drawsBackground = false
         focusRingType = .none
-        font = theme.searchFont
-        textColor = theme.fieldText
-        caretColor = theme.caret
         usesSingleLineMode = true
         cell?.wraps = false
         cell?.isScrollable = true
+        apply(theme)
+    }
+
+    /// Font, colors and centering of `theme`. While editing, the caller restarts editing so the
+    /// field editor picks them up.
+    func apply(_ theme: ThemeRenderer) {
+        font = theme.searchFont
+        textColor = theme.fieldText
+        caretColor = theme.caret
         if let c = cell as? CenteredTextFieldCell {
             c.drawNudge = theme.fieldDrawNudge
             c.editNudge = theme.fieldEditNudge
         }
+        (currentEditor() as? NSTextView)?.insertionPointColor = caretColor
     }
     required init?(coder: NSCoder) { fatalError() }
 

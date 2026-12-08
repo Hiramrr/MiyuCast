@@ -2,9 +2,9 @@ import AppKit
 import ImageIO
 import QuickLookThumbnailing
 
-/// Side preview next to the launcher: the selected image, PDF or video (made by Quick Look,
-/// out of process, at display size; only the current one is kept in memory), or how the
-/// launcher would look with the selected theme.
+/// Side preview next to the launcher when the selected result is an image, PDF or video. The
+/// picture is made by Quick Look (out of process) at display size; only the current one is
+/// kept in memory.
 final class PreviewController {
     static let size = NSSize(width: 300, height: 330)
     private var size = PreviewController.size
@@ -66,27 +66,6 @@ final class PreviewController {
                 self.view.needsDisplay = true
             }
         }
-    }
-
-    /// Shows a ready-made picture (theme previews), sized to the free space beside `host`.
-    func show(image: NSImage, title: String, info: String, maxWidth: CGFloat, beside host: NSWindow, topY: CGFloat) {
-        generation += 1
-        currentPath = nil
-        let screen = host.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? .zero
-        let free = max(screen.maxX - host.frame.maxX, host.frame.minX - screen.minX) - 24
-        let w = max(Self.size.width, min(maxWidth, free))
-        let boxW = w - PreviewView.horizontalChrome
-        let boxH = (boxW * image.size.height / max(1, image.size.width)).rounded()
-        resize(to: NSSize(width: w, height: boxH + PreviewView.verticalChrome))
-        view.title = title
-        view.info = info
-        view.image = image
-        view.failed = false
-        view.photoFrame = 1
-        view.needsDisplay = true
-        place(beside: host, topY: topY)
-        if panel.parent == nil { host.addChildWindow(panel, ordered: .above) }
-        panel.orderFront(nil)
     }
 
     private func resize(to s: NSSize) {

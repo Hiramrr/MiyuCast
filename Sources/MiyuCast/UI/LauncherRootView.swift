@@ -3,7 +3,7 @@ import AppKit
 /// Window chrome: title bar, search well, footer with key hints and status, and the outer
 /// border, all drawn by the current theme.
 final class LauncherRootView: NSView {
-    let theme: ThemeRenderer
+    var theme: ThemeRenderer { didSet { needsDisplay = true } }
     var status = "" { didSet { setNeedsDisplay(footerRect) } }
     /// The window keeps a fixed size (so no graphics buffers are reallocated while typing);
     /// only this top part is painted, the rest stays transparent and click-through.

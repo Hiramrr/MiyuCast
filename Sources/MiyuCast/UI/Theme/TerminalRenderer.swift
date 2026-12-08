@@ -46,12 +46,7 @@ final class TerminalRenderer: ThemeRenderer {
 
     private func drawBar(_ tb: NSRect, title: String) {
         Aqua.gradient([(0x3C3C3C, 0), (0x2A2A2A, 1)]).draw(in: tb, angle: 90)
-        for (i, hex) in [0xFF5F57, 0xFEBC2E, 0x28C840].enumerated() {
-            let c = NSRect(x: tb.minX + 10 + CGFloat(i) * 20, y: tb.midY - 6, width: 12, height: 12)
-            NSColor(hex: UInt32(hex)).setFill()
-            NSBezierPath(ovalIn: c).fill()
-        }
-        drawCentered(title, in: NSRect(x: tb.minX + 60, y: tb.minY, width: tb.width - 120, height: tb.height),
+        drawCentered(title, in: NSRect(x: tb.minX + 20, y: tb.minY, width: tb.width - 40, height: tb.height),
                      attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor(hex: 0xB8B8B8)])
         NSColor.black.setFill(); NSRect(x: tb.minX, y: tb.maxY - 1, width: tb.width, height: 1).fill()
     }

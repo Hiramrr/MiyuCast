@@ -5,12 +5,12 @@ import MiyuCore
 /// Keyboard handling is in LauncherController+Keyboard.swift.
 final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate {
     let panel = LauncherPanel()
-    let theme: ThemeRenderer
+    private(set) var theme: ThemeRenderer
     let root: LauncherRootView
     let field: SearchField
     let list: ResultsView
-    /// Behind-window blur for themes that use it; sized to the painted part of the window.
-    private var blur: NSVisualEffectView?
+    /// Behind-window blur for themes that use it (hidden otherwise); sized to the painted part.
+    private let blur = NSVisualEffectView()
     let preview = PreviewController()
     let engine: SearchEngine
     private let files = FileSearcher()
@@ -37,23 +37,14 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
         field = SearchField(theme: theme)
         list = ResultsView(theme: theme)
         super.init()
-        panel.appearance = theme.appearance
-        if let material = theme.blurMaterial, theme.usesBlur {
-            let container = NSView(frame: frame)
-            let fx = NSVisualEffectView(frame: frame)
-            fx.material = material
-            fx.blendingMode = .behindWindow
-            fx.state = .active
-            fx.appearance = theme.appearance
-            fx.maskImage = Self.roundedMask(radius: theme.cornerRadius)
-            container.addSubview(fx)
-            root.autoresizingMask = [.width, .height]
-            container.addSubview(root)
-            panel.contentView = container
-            blur = fx
-        } else {
-            panel.contentView = root
-        }
+        let container = NSView(frame: frame)
+        blur.blendingMode = .behindWindow
+        blur.state = .active
+        container.addSubview(blur)
+        root.autoresizingMask = [.width, .height]
+        container.addSubview(root)
+        panel.contentView = container
+        configureWindow(for: theme)
         root.addSubview(list)
         root.addSubview(field)
         field.delegate = self
@@ -80,6 +71,7 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
 
     func hide() {
         guard panel.isVisible else { return }
+        if Appearance.preview(nil) { applyCurrentLook() }   // stop previewing a theme
         preview.hide()
         panel.orderOut(nil)
         files.cancel()
@@ -182,9 +174,9 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
     /// Shows the side preview when the selected result is an image, PDF or video.
     func updatePreview() {
         guard panel.isVisible, let item = selectedItem else { preview.hide(); return }
-        if let settings = Self.appearancePreview(for: item) {
-            showAppearancePreview(settings, title: item.title)
-        } else if item.kind == .file, let path = item.path, PreviewController.canPreview(path) {
+        // Browsing "Tema: …" / "Vista …" results shows that look in this same window.
+        if Appearance.preview(Self.appearancePreview(for: item)) { applyCurrentLook() }
+        if item.kind == .file, let path = item.path, PreviewController.canPreview(path) {
             preview.show(path: path, beside: panel, topY: panel.frame.maxY)
         } else {
             preview.hide()
@@ -193,7 +185,7 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
 
     /// The settings a "Tema: …" or "Vista …" command would apply, or nil for other results.
     static func appearancePreview(for item: Item) -> Appearance.Settings? {
-        var s = Appearance.settings
+        var s = Appearance.savedSettings
         if item.id.hasPrefix("theme:"), let id = ThemeID(rawValue: String(item.id.dropFirst(6))) {
             s.theme = id
         } else if item.id.hasPrefix("density:"), let d = Density(rawValue: String(item.id.dropFirst(8))) {
@@ -204,22 +196,49 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
         return s
     }
 
-    /// Browsing themes: show this very launcher (same query and results) in the selected look.
-    private func showAppearancePreview(_ settings: Appearance.Settings, title: String) {
-        guard let image = ThemePreview.render(settings, query: field.stringValue, rows: list.rows,
-                                              selected: list.selected, status: "Vista previa") else { preview.hide(); return }
-        let current = settings == Appearance.settings
-        preview.show(image: image, title: title, info: current ? "Es el que usas ahora" : "↩ para usarlo",
-                     maxWidth: Metrics.width * 0.75, beside: panel, topY: panel.frame.maxY)
-    }
-
     private func relayout() {
         let before = root.contentHeight
         let h = LauncherLayout.apply(root: root, list: list, field: field)
         let changed = before != h
         // The container is not flipped: the painted top part starts at maxHeight - h.
-        blur?.frame = NSRect(x: 0, y: Metrics.maxHeight - h, width: Metrics.width, height: h)
+        blur.frame = NSRect(x: 0, y: Metrics.maxHeight - h, width: Metrics.width, height: h)
         if changed { root.needsDisplay = true; panel.invalidateShadow() }
+    }
+
+    private func configureWindow(for t: ThemeRenderer) {
+        panel.appearance = t.appearance
+        if let material = t.blurMaterial, t.usesBlur {
+            blur.material = material
+            blur.appearance = t.appearance
+            blur.maskImage = Self.roundedMask(radius: t.cornerRadius)
+            blur.isHidden = false
+        } else {
+            blur.isHidden = true
+        }
+    }
+
+    /// Redraws this same window with the look in effect (a previewed theme, or back to the
+    /// saved one): views, field, blur and window height, keeping the top edge and the text.
+    private func applyCurrentLook() {
+        let t = Appearance.theme
+        guard t !== theme else { return }
+        theme = t
+        root.theme = t
+        list.theme = t
+        field.apply(t)
+        configureWindow(for: t)
+        let top = panel.frame.maxY
+        panel.setFrame(NSRect(x: panel.frame.minX, y: top - Metrics.maxHeight, width: Metrics.width, height: Metrics.maxHeight),
+                       display: false)
+        relayout()
+        root.needsDisplay = true
+        panel.invalidateShadow()
+        if field.currentEditor() != nil {   // restart editing so the field editor takes the new font
+            let sel = field.currentEditor()?.selectedRange
+            panel.makeFirstResponder(nil)
+            panel.makeFirstResponder(field)
+            if let sel { field.currentEditor()?.selectedRange = sel }
+        }
     }
 
     /// Stretchable rounded-rect mask for the blur view.

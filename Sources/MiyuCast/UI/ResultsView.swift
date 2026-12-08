@@ -14,7 +14,7 @@ final class ResultsView: NSView {
     private(set) var top = 0
     var onOpen: ((Int) -> Void)?
 
-    let theme: ThemeRenderer
+    var theme: ThemeRenderer { didSet { needsDisplay = true } }
 
     init(theme: ThemeRenderer) {
         self.theme = theme

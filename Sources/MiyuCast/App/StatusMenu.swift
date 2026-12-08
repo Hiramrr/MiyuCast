@@ -115,7 +115,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     }
 
     private func refreshAppearanceStates() {
-        let s = Appearance.settings
+        let s = Appearance.savedSettings
         for mi in themeMenu.items { mi.state = mi.representedObject as? String == s.theme.rawValue ? .on : .off }
         for mi in accentMenu.items {
             mi.state = mi.representedObject as? String == s.accent.rawValue ? .on : .off
