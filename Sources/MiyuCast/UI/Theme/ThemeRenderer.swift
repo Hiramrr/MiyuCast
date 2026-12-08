@@ -26,6 +26,8 @@ class ThemeRenderer {
     let id: ThemeID
     let palette: Palette
     let isDark: Bool
+    /// Identifies the theme + accent, so icons drawn by different themes do not share a cache entry.
+    var cacheKey = ""
 
     init(id: ThemeID, palette: Palette, isDark: Bool) {
         self.id = id

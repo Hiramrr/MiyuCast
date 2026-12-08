@@ -181,24 +181,42 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
 
     /// Shows the side preview when the selected result is an image, PDF or video.
     func updatePreview() {
-        guard panel.isVisible, let item = selectedItem, item.kind == .file,
-              let path = item.path, PreviewController.canPreview(path) else { preview.hide(); return }
-        preview.show(path: path, beside: panel, topY: panel.frame.maxY)
+        guard panel.isVisible, let item = selectedItem else { preview.hide(); return }
+        if let settings = Self.appearancePreview(for: item) {
+            showAppearancePreview(settings, title: item.title)
+        } else if item.kind == .file, let path = item.path, PreviewController.canPreview(path) {
+            preview.show(path: path, beside: panel, topY: panel.frame.maxY)
+        } else {
+            preview.hide()
+        }
+    }
+
+    /// The settings a "Tema: …" or "Vista …" command would apply, or nil for other results.
+    static func appearancePreview(for item: Item) -> Appearance.Settings? {
+        var s = Appearance.settings
+        if item.id.hasPrefix("theme:"), let id = ThemeID(rawValue: String(item.id.dropFirst(6))) {
+            s.theme = id
+        } else if item.id.hasPrefix("density:"), let d = Density(rawValue: String(item.id.dropFirst(8))) {
+            s.density = d
+        } else {
+            return nil
+        }
+        return s
+    }
+
+    /// Browsing themes: show this very launcher (same query and results) in the selected look.
+    private func showAppearancePreview(_ settings: Appearance.Settings, title: String) {
+        guard let image = ThemePreview.render(settings, query: field.stringValue, rows: list.rows,
+                                              selected: list.selected, status: "Vista previa") else { preview.hide(); return }
+        let current = settings == Appearance.settings
+        preview.show(image: image, title: title, info: current ? "Es el que usas ahora" : "↩ para usarlo",
+                     maxWidth: Metrics.width * 0.75, beside: panel, topY: panel.frame.maxY)
     }
 
     private func relayout() {
-        let rows = list.visibleCount
-        let listH = CGFloat(rows) * Metrics.rowH
-        let h = Metrics.titleH + Metrics.searchH + listH + Metrics.footerH
-        let changed = root.contentHeight != h
-        root.contentHeight = h
-        list.frame = NSRect(x: 1, y: Metrics.titleH + Metrics.searchH, width: Metrics.width - 2, height: listH)
-        list.isHidden = rows == 0
-        let well = root.wellRect
-        // The field fills the whole well; CenteredTextFieldCell centers the text line inside it.
-        let inset = theme.fieldInsets
-        field.frame = NSRect(x: well.minX + inset.left, y: well.minY + 2, width: well.width - inset.left - inset.right, height: well.height - 4)
-        root.placeholderX = field.frame.minX + 2   // the field editor's line fragment padding
+        let before = root.contentHeight
+        let h = LauncherLayout.apply(root: root, list: list, field: field)
+        let changed = before != h
         // The container is not flipped: the painted top part starts at maxHeight - h.
         blur?.frame = NSRect(x: 0, y: Metrics.maxHeight - h, width: Metrics.width, height: h)
         if changed { root.needsDisplay = true; panel.invalidateShadow() }

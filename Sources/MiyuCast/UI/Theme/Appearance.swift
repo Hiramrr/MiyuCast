@@ -101,9 +101,27 @@ enum Appearance {
 
     static var theme: ThemeRenderer {
         if let t = cachedTheme { return t }
-        let t = Themes.make(settings.theme, accent: settings.accent, systemIsDark: systemIsDark)
+        let t = makeTheme(settings)
         cachedTheme = t
         return t
+    }
+
+    private static func makeTheme(_ s: Settings) -> ThemeRenderer {
+        let dark = systemIsDark
+        let t = Themes.make(s.theme, accent: s.accent, systemIsDark: dark)
+        t.cacheKey = "\(s.theme.rawValue)/\(s.accent.rawValue)/\(dark)"
+        return t
+    }
+
+    /// Runs `body` as if `settings` were the current ones (used to draw theme previews
+    /// off screen). Synchronous, main thread only; everything is restored afterwards.
+    static func rendering<T>(_ settings: Settings, _ body: () -> T) -> T {
+        let saved = (cachedSettings, cachedTheme, allowsBlur)
+        cachedSettings = settings
+        cachedTheme = makeTheme(settings)
+        allowsBlur = false
+        defer { (cachedSettings, cachedTheme, allowsBlur) = saved }
+        return body()
     }
 
     static var systemIsDark: Bool { UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark" }

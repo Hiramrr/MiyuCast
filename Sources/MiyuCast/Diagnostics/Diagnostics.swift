@@ -55,6 +55,7 @@ enum Diagnostics {
         controller.setQuery(query)
         controller.panel.setFrameOrigin(NSPoint(x: -5000, y: -5000))
         controller.panel.orderFrontRegardless()
+        controller.updatePreview()   // the side preview needs the window on screen
         // Let async icon loads and the Spotlight query land.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
             let f = controller.field

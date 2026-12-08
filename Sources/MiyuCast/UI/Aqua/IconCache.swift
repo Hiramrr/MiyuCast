@@ -14,11 +14,13 @@ final class IconCache {
     init() { cache.countLimit = 160 }
 
     func image(for spec: IconSpec, size: CGFloat = 32) -> NSImage? {
-        let key = spec.cacheKey as NSString
+        let key: NSString
+        if case .orb = spec { key = (Appearance.theme.cacheKey + "|" + spec.cacheKey) as NSString }
+        else { key = spec.cacheKey as NSString }
         if let img = cache.object(forKey: key) { return img }
         switch spec {
         case .orb(let sym, let color):
-            // Command icons depend on the theme; the cache is purged when it changes.
+            // Command icons are drawn by the theme (also for off-screen theme previews).
             let theme = Appearance.theme
             let img = render(size: size) { r in theme.drawCommandIcon(symbol: sym, color: color, in: r) }
             cache.setObject(img, forKey: key)

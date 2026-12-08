@@ -4,15 +4,20 @@ import AppKit
 final class PreviewView: NSView {
     static let titleH: CGFloat = 24
     static let footerH: CGFloat = 26
-    static var imageBox: NSRect {
-        NSRect(x: 14, y: titleH + 12, width: PreviewController.size.width - 28,
-               height: PreviewController.size.height - titleH - footerH - 24)
+    /// Room around the picture inside the window (left/right and top+bottom).
+    static let horizontalChrome: CGFloat = 28
+    static let verticalChrome: CGFloat = titleH + footerH + 24
+
+    var imageBox: NSRect {
+        NSRect(x: 14, y: Self.titleH + 12, width: bounds.width - Self.horizontalChrome, height: bounds.height - Self.verticalChrome)
     }
 
     var title = ""
     var info = ""
     var image: NSImage?
     var failed = false
+    /// White photo border width (theme previews use a thin one).
+    var photoFrame: CGFloat = 4
 
     override var isFlipped: Bool { true }
     override var isOpaque: Bool { false }
@@ -26,9 +31,9 @@ final class PreviewView: NSView {
 
         theme.drawPanelHeader(NSRect(x: 0, y: 0, width: b.width, height: Self.titleH), title: title)
         theme.drawBody(NSRect(x: 0, y: Self.titleH, width: b.width, height: b.height - Self.titleH - Self.footerH))
-        let box = Self.imageBox
+        let box = imageBox
         if let image {
-            IconCache.drawPhoto(image, in: box, frame: 4)
+            IconCache.drawPhoto(image, in: box, frame: photoFrame)
         } else {
             let msg = failed ? "Sin vista previa" : "Cargando…"
             let a: [NSAttributedString.Key: Any] = [.font: theme.font(11), .foregroundColor: theme.palette.secondaryText]
