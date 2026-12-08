@@ -3,16 +3,20 @@ import Foundation
 /// Learns from what you open: frecency (frequency × recency, Firefox style) plus
 /// a "query memory" that remembers which result you picked for each typed prefix,
 /// so "c" becomes *your* Chrome (or Calendar) after a couple of uses.
-final class Frecency {
-    private let defaults = UserDefaults.standard
+public final class Frecency {
+    private let defaults: UserDefaults
     private var uses: [String: [Double]]            // id -> [count, lastUsedEpoch]
     private var learned: [String: [String: Int]]    // query prefix -> id -> picks
     private var boostCache: [String: Float] = [:]
     private var dirty = false
 
-    init() {
-        uses = defaults.dictionary(forKey: "uses") as? [String: [Double]] ?? [:]
-        learned = defaults.dictionary(forKey: "learned") as? [String: [String: Int]] ?? [:]
+    static let usesKey = "uses"
+    static let learnedKey = "learned"
+
+    public init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        uses = defaults.dictionary(forKey: Self.usesKey) as? [String: [Double]] ?? [:]
+        learned = defaults.dictionary(forKey: Self.learnedKey) as? [String: [String: Int]] ?? [:]
         rebuild()
     }
 
@@ -38,14 +42,21 @@ final class Frecency {
         boostCache = c
     }
 
-    @inline(__always) func boost(_ id: String) -> Float { boostCache[id] ?? 0 }
+    @inline(__always) public func boost(_ id: String) -> Float { boostCache[id] ?? 0 }
 
-    func learnedBoost(_ query: String, _ id: String) -> Float {
-        guard !query.isEmpty, let n = learned[query]?[id] else { return 0 }
-        return Float(min(n, 4)) * 0.6
+    /// How many times each item was picked after typing exactly `query` (looked up once per search).
+    public func picks(for query: String) -> [String: Int]? {
+        query.isEmpty ? nil : learned[query]
     }
 
-    func record(id: String, query: String) {
+    public static func learnedBoost(picks: Int) -> Float { Float(min(picks, 4)) * 0.6 }
+
+    public func learnedBoost(_ query: String, _ id: String) -> Float {
+        guard let n = picks(for: query)?[id] else { return 0 }
+        return Self.learnedBoost(picks: n)
+    }
+
+    public func record(id: String, query: String) {
         let now = Date().timeIntervalSince1970
         var v = uses[id] ?? [0, now]
         v[0] += 1; v[1] = now
@@ -69,14 +80,14 @@ final class Frecency {
         rebuild()
     }
 
-    func top(_ n: Int) -> [String] {
+    public func top(_ n: Int) -> [String] {
         boostCache.sorted { $0.value > $1.value }.prefix(n).map(\.key)
     }
 
-    func saveIfNeeded() {
+    public func saveIfNeeded() {
         guard dirty else { return }
-        defaults.set(uses, forKey: "uses")
-        defaults.set(learned, forKey: "learned")
+        defaults.set(uses, forKey: Self.usesKey)
+        defaults.set(learned, forKey: Self.learnedKey)
         dirty = false
     }
 }

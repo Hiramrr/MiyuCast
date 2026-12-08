@@ -1,0 +1,73 @@
+import AppKit
+
+/// The magnifier in the menu bar: open, change the hotkey, start at login, reindex, quit.
+final class StatusMenu: NSObject, NSMenuDelegate {
+    private let statusItem: NSStatusItem
+    private let memItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let hotKeyMenu = NSMenu()
+    private let loginItem = NSMenuItem(title: "Abrir al iniciar sesión", action: #selector(toggleLogin), keyEquivalent: "")
+    private let itemCount: () -> Int
+    private let onOpen: () -> Void
+    private let onReindex: () -> Void
+    private let onPickHotKey: (Int) -> Void
+
+    init(itemCount: @escaping () -> Int, onOpen: @escaping () -> Void, onReindex: @escaping () -> Void,
+         onPickHotKey: @escaping (Int) -> Void) {
+        self.itemCount = itemCount
+        self.onOpen = onOpen
+        self.onReindex = onReindex
+        self.onPickHotKey = onPickHotKey
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        super.init()
+        statusItem.button?.image = IconCache.shared.render(size: 18) { r in
+            Aqua.orb(r.insetBy(dx: 1, dy: 1), .blue, glow: false)
+            Aqua.symbol("magnifyingglass", in: r.insetBy(dx: 1, dy: 1), scale: 0.5)
+        }
+        statusItem.menu = buildMenu()
+    }
+
+    private func buildMenu() -> NSMenu {
+        let menu = NSMenu()
+        menu.delegate = self
+        menu.addItem(withTitle: "Abrir MiyuCast", action: #selector(open), keyEquivalent: "").target = self
+        menu.addItem(.separator())
+        let hk = NSMenuItem(title: "Atajo", action: nil, keyEquivalent: "")
+        for (i, p) in HotKey.presets.enumerated() {
+            let mi = NSMenuItem(title: p.title, action: #selector(pickHotKey(_:)), keyEquivalent: "")
+            mi.tag = i
+            mi.target = self
+            hotKeyMenu.addItem(mi)
+        }
+        hk.submenu = hotKeyMenu
+        menu.addItem(hk)
+        loginItem.target = self
+        menu.addItem(loginItem)
+        menu.addItem(withTitle: "Reindexar apps", action: #selector(reindex), keyEquivalent: "").target = self
+        menu.addItem(.separator())
+        memItem.isEnabled = false
+        menu.addItem(memItem)
+        menu.addItem(withTitle: "Salir", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        return menu
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        memItem.title = String(format: "Memoria: %.1f MB · %d elementos", Memory.footprintMB(), itemCount())
+        for mi in hotKeyMenu.items { mi.state = mi.tag == Preferences.hotKeyPreset ? .on : .off }
+        loginItem.state = LoginItem.isEnabled ? .on : .off
+    }
+
+    @objc private func open() { onOpen() }
+    @objc private func reindex() { onReindex() }
+    @objc private func pickHotKey(_ sender: NSMenuItem) { onPickHotKey(sender.tag) }
+
+    @objc private func toggleLogin() {
+        do {
+            try LoginItem.toggle()
+        } catch {
+            let a = NSAlert()
+            a.messageText = "No se pudo cambiar el inicio automático"
+            a.informativeText = "Mueve MiyuCast.app a /Applications e inténtalo de nuevo.\n\n\(error.localizedDescription)"
+            a.runModal()
+        }
+    }
+}

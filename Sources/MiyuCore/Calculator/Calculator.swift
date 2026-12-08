@@ -2,22 +2,18 @@ import Foundation
 
 /// Tiny recursive-descent calculator. Only answers when the input really is math
 /// (has a binary operator or a function call), so typing "2048" does not hijack results.
-enum Calculator {
-    static func evaluate(_ input: String) -> Double? {
-        var s = input.lowercased()
-            .replacingOccurrences(of: "×", with: "*")
-            .replacingOccurrences(of: "÷", with: "/")
-            .replacingOccurrences(of: "**", with: "^")
-            .replacingOccurrences(of: " ", with: "")
-        if s.hasPrefix("=") { s.removeFirst() }
-        if !s.contains(".") { s = s.replacingOccurrences(of: ",", with: ".") } else { s = s.replacingOccurrences(of: ",", with: "") }
-        guard !s.isEmpty, s.count < 200 else { return nil }
-        var p = Parser(Array(s.utf8))
+/// Runs on every keystroke, so the input is normalized in one pass over bytes.
+public enum Calculator {
+    public static let maxLength = 200
+
+    public static func evaluate(_ input: String) -> Double? {
+        guard let s = normalize(input), !s.isEmpty, s.count < maxLength else { return nil }
+        var p = Parser(s)
         guard let v = p.expr(), p.i == p.c.count, p.isMath, v.isFinite else { return nil }
         return v
     }
 
-    static func format(_ v: Double) -> String {
+    public static func format(_ v: Double) -> String {
         if v == v.rounded(), abs(v) < 1e15 { return String(Int64(v)) }
         var str = String(format: "%.10g", v)
         if str.contains("."), !str.contains("e") {
@@ -26,6 +22,43 @@ enum Calculator {
         }
         return str
     }
+
+    /// Lowercases, maps × ÷ to * /, "**" to "^", drops spaces and a leading "=", and reads a
+    /// comma as the decimal point unless there is already a dot ("1,5" → 1.5, "1,000.5" → 1000.5).
+    /// Returns nil for anything that is not ASCII after that: it can never be math.
+    static func normalize(_ input: String) -> [UInt8]? {
+        var raw: [UInt8] = []
+        raw.reserveCapacity(input.utf8.count)
+        for u in input.lowercased().unicodeScalars {
+            switch u {
+            case "×": raw.append(0x2A)
+            case "÷": raw.append(0x2F)
+            default:
+                guard u.isASCII else { return nil }
+                raw.append(UInt8(u.value))
+            }
+        }
+        // "**" is replaced before spaces are dropped, so "* *" stays invalid.
+        var out: [UInt8] = []
+        out.reserveCapacity(raw.count)
+        var hasDot = false
+        var i = 0
+        while i < raw.count {
+            let c = raw[i]
+            if c == 0x2A, i + 1 < raw.count, raw[i + 1] == 0x2A { out.append(0x5E); i += 2; continue }
+            if c != 0x20 { out.append(c); if c == 0x2E { hasDot = true } }
+            i += 1
+        }
+        if out.first == 0x3D { out.removeFirst() }   // leading "="
+        if hasDot { out.removeAll { $0 == 0x2C } } else { for j in out.indices where out[j] == 0x2C { out[j] = 0x2E } }
+        return out
+    }
+
+    private static let functions: [String: (Double) -> Double] = [
+        "sqrt": { $0.squareRoot() }, "raiz": { $0.squareRoot() }, "abs": { abs($0) },
+        "sin": sin, "cos": cos, "tan": tan, "sen": sin, "ln": log, "log": log10,
+        "exp": exp, "round": { $0.rounded() }, "floor": floor, "ceil": ceil,
+    ]
 
     private struct Parser {
         let c: [UInt8]
@@ -109,12 +142,7 @@ enum Calculator {
                 case "e": return M_E
                 default: break
                 }
-                let fns: [String: (Double) -> Double] = [
-                    "sqrt": { $0.squareRoot() }, "raiz": { $0.squareRoot() }, "abs": { abs($0) },
-                    "sin": sin, "cos": cos, "tan": tan, "sen": sin, "ln": log, "log": log10,
-                    "exp": exp, "round": { $0.rounded() }, "floor": floor, "ceil": ceil,
-                ]
-                guard let f = fns[name], peek == 40 else { return nil }
+                guard let f = Calculator.functions[name], peek == 40 else { return nil }
                 i += 1
                 guard let a = expr(), peek == 41 else { return nil }
                 i += 1; isMath = true

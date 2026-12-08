@@ -1,22 +1,26 @@
 // swift-tools-version:5.10
-import PackageDescription
 import Foundation
+import PackageDescription
 
-// El núcleo en Rust (core-rs) se compila con `cargo build --release` (build.sh lo hace)
-// y se enlaza como librería estática.
+// MiyuCore  — search core (fuzzy matching, index, ranking, frecency, calculator). Foundation only.
+// MiyuCast  — the macOS app (AppKit UI, app scanning, Spotlight, hotkey, menu bar).
+// CMiyuCore — C API of the Rust port in core-rs/, only used by `MiyuCast --bench-core`.
+//             build.sh runs `cargo build --release` first.
 let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().path
 let rustLib = root + "/core-rs/target/release"
+let fast: [SwiftSetting] = [.unsafeFlags(["-Ounchecked", "-wmo"], .when(configuration: .release))]
 
 let package = Package(
     name: "MiyuCast",
     platforms: [.macOS(.v13)],
     targets: [
+        .target(name: "MiyuCore", path: "Sources/MiyuCore", swiftSettings: fast),
         .systemLibrary(name: "CMiyuCore", path: "core-rs/include"),
         .executableTarget(
             name: "MiyuCast",
-            dependencies: ["CMiyuCore"],
+            dependencies: ["MiyuCore", "CMiyuCore"],
             path: "Sources/MiyuCast",
-            swiftSettings: [.unsafeFlags(["-Ounchecked", "-wmo"], .when(configuration: .release))],
+            swiftSettings: fast,
             linkerSettings: [
                 .unsafeFlags(["-L", rustLib]),
                 .linkedFramework("AppKit"),
@@ -24,6 +28,7 @@ let package = Package(
                 .linkedFramework("CoreServices"),
                 .linkedFramework("ServiceManagement"),
             ]
-        )
+        ),
+        .testTarget(name: "MiyuCoreTests", dependencies: ["MiyuCore"], path: "Tests/MiyuCoreTests"),
     ]
 )

@@ -40,4 +40,30 @@ Puntuación difusa de **fzy** (programación dinámica tipo Smith‑Waterman con
 4. **Top‑K** con inserción binaria en vez de ordenar todo.
 5. **Aprendizaje**: frecencia (frecuencia × recencia) + memoria de qué elegiste para cada prefijo que tecleaste.
 
-`MiyuCast --bench` mide la búsqueda y `MiyuCast --selftest` mide la memoria.
+`MiyuCast --bench` mide la búsqueda, `MiyuCast --selftest` mide la memoria y `MiyuCast --bench-core`
+compara el núcleo Swift con el port en Rust (`core-rs/`) y verifica que den los mismos resultados.
+
+## Estructura
+
+```
+Sources/
+  MiyuCore/            núcleo de búsqueda, solo Foundation (sin AppKit), con tests
+    Fuzzy/             Fuzzy (constantes, plegado), Query, SearchKey, KeyIndex (SoA), FuzzyMatcher, TopK
+    Ranking/           SearchIndex + Ranker (puntuación final), Frecency (aprendizaje)
+    Catalog/           Item y sus tipos (ItemKind, IconSpec, Action…)
+    Calculator/        calculadora
+  MiyuCast/            la app
+    App/               main (modos de arranque), AppDelegate, StatusMenu, HotKey, Preferences
+    Search/            SearchEngine (mantiene el índice), AppScanner, SystemCommands, FileSearcher (Spotlight), QuickResults
+    Launcher/          LauncherController (+Keyboard), LauncherHost (crea/libera la ventana), LauncherPanel, ItemActions
+    UI/                Metrics, AquaRootView, AquaSearchField, ResultsView, Aqua/ (dibujo, IconCache), Preview/
+    Diagnostics/       --bench, --bench-core, --selftest, --snapshot, --iconset
+Tests/MiyuCoreTests/   swift test
+core-rs/               port del núcleo en Rust (solo para comparar)
+```
+
+## Tests
+
+```bash
+swift test
+```
