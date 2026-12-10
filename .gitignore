@@ -3,4 +3,6 @@ build/
 core-rs/target/
 .DS_Store
 *.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+DerivedData/
 .swiftpm/
