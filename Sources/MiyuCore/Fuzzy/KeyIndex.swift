@@ -49,28 +49,75 @@ public struct KeyIndex {
     /// Calls `body(group, score)` once per group with at least one matching key, in order.
     public func forEachMatch(_ q: Query, using matcher: FuzzyMatcher, _ body: (_ group: Int, _ score: Float) -> Void) {
         let need = q.mask
+        let count = masks.count
+        let tokCount = q.tokens.count
         bytes.withUnsafeBufferPointer { B in
             codes.withUnsafeBufferPointer { C in
-                var group: Int32 = -1
-                var best = -Float.infinity
-                for i in 0..<masks.count {
-                    // One AND rejects almost every key without touching its bytes.
-                    let mask = masks[i]
-                    if need & mask != need { continue }
-                    let lo = Int(offsets[i]), hi = Int(offsets[i + 1])
-                    let s = matcher.score(q, hay: UnsafeBufferPointer(rebasing: B[lo..<hi]),
-                                          codes: UnsafeBufferPointer(rebasing: C[lo..<hi]), mask: mask)
-                    if s == -.infinity { continue }
-                    let g = groups[i]
-                    if g != group {
-                        if best > -.infinity { body(Int(group), best) }
-                        group = g
-                        best = -.infinity
+                masks.withUnsafeBufferPointer { M in
+                    offsets.withUnsafeBufferPointer { O in
+                        groups.withUnsafeBufferPointer { G in
+                            penalties.withUnsafeBufferPointer { P in
+                                var group: Int32 = -1
+                                var best = -Float.infinity
+
+                                @inline(__always) func record(_ i: Int, _ s: Float) {
+                                    let g = G[i]
+                                    if g != group {
+                                        if best > -.infinity { body(Int(group), best) }
+                                        group = g
+                                        best = -.infinity
+                                    }
+                                    let adjusted = s - P[i]
+                                    if adjusted > best { best = adjusted }
+                                }
+
+                                if tokCount == 1 {
+                                    // Unwrap the single token buffer ONCE outside the loop over all keys.
+                                    q.tokens[0].withUnsafeBufferPointer { T0 in
+                                        for i in 0..<count {
+                                            if need & M[i] != need { continue }
+                                            let lo = Int(O[i]), hi = Int(O[i + 1])
+                                            let s = matcher.scoreToken(T0,
+                                                                       UnsafeBufferPointer(rebasing: B[lo..<hi]),
+                                                                       UnsafeBufferPointer(rebasing: C[lo..<hi]))
+                                            if s == -.infinity { continue }
+                                            record(i, s)
+                                        }
+                                    }
+                                } else if tokCount == 2 {
+                                    // Unwrap both token buffers ONCE outside the loop, pre-checking T1 before T0 DP.
+                                    q.tokens[0].withUnsafeBufferPointer { T0 in
+                                        q.tokens[1].withUnsafeBufferPointer { T1 in
+                                            for i in 0..<count {
+                                                if need & M[i] != need { continue }
+                                                let lo = Int(O[i]), hi = Int(O[i + 1])
+                                                let hay = UnsafeBufferPointer(rebasing: B[lo..<hi])
+                                                if !matcher.isSubsequence(T1, in: hay) { continue }
+                                                let codes = UnsafeBufferPointer(rebasing: C[lo..<hi])
+                                                let s0 = matcher.scoreToken(T0, hay, codes)
+                                                if s0 == -.infinity { continue }
+                                                let s1 = matcher.scoreToken(T1, hay, codes)
+                                                if s1 == -.infinity { continue }
+                                                record(i, s0 + s1)
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    for i in 0..<count {
+                                        if need & M[i] != need { continue }
+                                        let lo = Int(O[i]), hi = Int(O[i + 1])
+                                        let s = matcher.scoreUncheckedMask(q,
+                                                                           hay: UnsafeBufferPointer(rebasing: B[lo..<hi]),
+                                                                           codes: UnsafeBufferPointer(rebasing: C[lo..<hi]))
+                                        if s == -.infinity { continue }
+                                        record(i, s)
+                                    }
+                                }
+                                if best > -.infinity { body(Int(group), best) }
+                            }
+                        }
                     }
-                    let adjusted = s - penalties[i]
-                    if adjusted > best { best = adjusted }
                 }
-                if best > -.infinity { body(Int(group), best) }
             }
         }
     }

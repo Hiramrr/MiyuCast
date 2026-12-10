@@ -28,7 +28,8 @@ enum RememberedItems {
         case .url:
             return URL(string: r.target).map(QuickResults.link(url:))
         case .web:
-            return r.query.map(QuickResults.webSearch)
+            guard let q = r.query else { return nil }
+            return QuickResults.webBang(q) ?? QuickResults.webSearch(q)
         }
     }
 

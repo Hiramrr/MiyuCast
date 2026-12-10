@@ -21,7 +21,7 @@ public enum Fuzzy {
     static let gapInner: Float = -0.01
     static let consecutive: Float = 1.0
     static let prefixBonus: Float = 1.0
-    static let exactBonus: Float = 3.0
+    public static let exactBonus: Float = 3.0
 
     /// Bonus for a match at each position. Keys store a 1-byte index into this table
     /// instead of a 4-byte Float.
@@ -52,47 +52,133 @@ public enum Fuzzy {
         return 0
     }
 
+    /// Fast folding table for UTF-8 Latin-1 Supplement (0xC3 0x80...0xBF → ASCII letter, 0 = fallback).
+    /// Matches Foundation's `.diacriticInsensitive`/`.widthInsensitive` and Rust's NFD folding 1:1.
+    static let latin1Fold: [UInt8] = [
+        // 0x80..0x8F: À Á Â Ã Ä Å Æ Ç È É Ê Ë Ì Í Î Ï
+        0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0,    0x43, 0x45, 0x45, 0x45, 0x45, 0x49, 0x49, 0x49, 0x49,
+        // 0x90..0x9F: Ð Ñ Ò Ó Ô Õ Ö × Ø Ù Ú Û Ü Ý Þ ß
+        0,    0x4E, 0x4F, 0x4F, 0x4F, 0x4F, 0x4F, 0,    0,    0x55, 0x55, 0x55, 0x55, 0x59, 0,    0,
+        // 0xA0..0xAF: à á â ã ä å æ ç è é ê ë ì í î ï
+        0x61, 0x61, 0x61, 0x61, 0x61, 0x61, 0,    0x63, 0x65, 0x65, 0x65, 0x65, 0x69, 0x69, 0x69, 0x69,
+        // 0xB0..0xBF: ð ñ ò ó ô õ ö ÷ ø ù ú û ü ý þ ÿ
+        0,    0x6E, 0x6F, 0x6F, 0x6F, 0x6F, 0x6F, 0,    0,    0x75, 0x75, 0x75, 0x75, 0x79, 0,    0x79,
+    ]
+
     /// Accent/width folding so "musica" finds "Música". Plain ASCII (almost every app and
-    /// file name) is returned as is, skipping Foundation.
+    /// file name) is returned as is; common Latin-1 accents fold in-place without Foundation.
     public static func fold(_ s: String) -> String {
-        if s.utf8.allSatisfy({ $0 < 0x80 }) { return s }
-        return s.folding(options: [.diacriticInsensitive, .widthInsensitive], locale: nil)
+        var copy = s
+        let folded: String? = copy.withUTF8 { src in
+            var hasNonASCII = false
+            for i in 0..<src.count where src[i] >= 0x80 { hasNonASCII = true; break }
+            if !hasNonASCII { return s }
+
+            var out = [UInt8]()
+            out.reserveCapacity(src.count)
+            var i = 0
+            while i < src.count {
+                let b = src[i]
+                if b < 0x80 {
+                    out.append(b)
+                    i += 1
+                } else if b == 0xC3, i + 1 < src.count {
+                    let b2 = src[i + 1]
+                    if b2 >= 0x80 && b2 <= 0xBF {
+                        let mapped = latin1Fold[Int(b2 &- 0x80)]
+                        if mapped != 0 {
+                            out.append(mapped)
+                            i += 2
+                            continue
+                        }
+                    }
+                    return nil
+                } else {
+                    return nil
+                }
+            }
+            return String(decoding: out, as: UTF8.self)
+        }
+        return folded ?? s.folding(options: [.diacriticInsensitive, .widthInsensitive], locale: nil)
+    }
+
+    @inline(__always)
+    private static func encodeUTF8(_ src: UnsafeBufferPointer<UInt8>, bytes: inout ContiguousArray<UInt8>,
+                                   codes: inout ContiguousArray<UInt8>) -> UInt64 {
+        let n = min(src.count, maxLen)
+        if n == 0 { return 0 }
+        return withUnsafeTemporaryAllocation(of: UInt8.self, capacity: n * 2) { tmp in
+            let bPtr = tmp.baseAddress!
+            let cPtr = bPtr + n
+            var last: UInt8 = 0x2F
+            var mask: UInt64 = 0
+            for i in 0..<n {
+                let c = src[i]
+                cPtr[i] = bonusCode(last: last, ch: c)
+                let l = lower(c)
+                bPtr[i] = l
+                mask |= bit(l)
+                last = c
+            }
+            bytes.append(contentsOf: UnsafeBufferPointer(start: bPtr, count: n))
+            codes.append(contentsOf: UnsafeBufferPointer(start: cPtr, count: n))
+            return mask
+        }
     }
 
     /// Appends the search form of `s` (folded, lowercased, at most `maxLen` bytes) to `bytes`
     /// and one bonus code per byte to `codes`. Returns the key's character-bag mask.
     @discardableResult
     static func encode(_ s: String, bytes: inout ContiguousArray<UInt8>, codes: inout ContiguousArray<UInt8>) -> UInt64 {
-        var folded = fold(s)
-        return folded.withUTF8 { src in
-            let n = min(src.count, maxLen)
-            var last: UInt8 = 0x2F
-            var mask: UInt64 = 0
-            for i in 0..<n {
-                let c = src[i]
-                codes.append(bonusCode(last: last, ch: c))
-                let l = lower(c)
-                bytes.append(l)
-                mask |= bit(l)
-                last = c
+        var copy = s
+        let fastMask: UInt64? = copy.withUTF8 { src in
+            let maxCount = src.count
+            let maxWrite = min(maxCount, maxLen)
+            if maxWrite == 0 { return 0 }
+            return withUnsafeTemporaryAllocation(of: UInt8.self, capacity: maxWrite * 2) { tmp in
+                let bPtr = tmp.baseAddress!
+                let cPtr = bPtr + maxWrite
+                var last: UInt8 = 0x2F
+                var mask: UInt64 = 0
+                var i = 0
+                var written = 0
+                while i < maxCount && written < maxLen {
+                    let b = src[i]
+                    let c: UInt8
+                    if b < 0x80 {
+                        c = b
+                        i += 1
+                    } else if b == 0xC3, i + 1 < maxCount {
+                        let b2 = src[i + 1]
+                        if b2 >= 0x80 && b2 <= 0xBF {
+                            let mapped = latin1Fold[Int(b2 &- 0x80)]
+                            if mapped != 0 {
+                                c = mapped
+                                i += 2
+                            } else {
+                                return nil
+                            }
+                        } else {
+                            return nil
+                        }
+                    } else {
+                        return nil
+                    }
+                    cPtr[written] = bonusCode(last: last, ch: c)
+                    let l = lower(c)
+                    bPtr[written] = l
+                    mask |= bit(l)
+                    last = c
+                    written += 1
+                }
+                bytes.append(contentsOf: UnsafeBufferPointer(start: bPtr, count: written))
+                codes.append(contentsOf: UnsafeBufferPointer(start: cPtr, count: written))
+                return mask
             }
-            return mask
         }
-    }
-}
-
-/// Precomputed, immutable search form of one string (used for one-off strings such as
-/// file names; the catalog uses the denser `KeyIndex`).
-public struct SearchKey {
-    public let bytes: ContiguousArray<UInt8>   // folded + lowercased UTF-8
-    let codes: ContiguousArray<UInt8>          // bonus code per byte
-    public let mask: UInt64
-
-    public init(_ s: String) {
-        var bytes = ContiguousArray<UInt8>()
-        var codes = ContiguousArray<UInt8>()
-        mask = Fuzzy.encode(s, bytes: &bytes, codes: &codes)
-        self.bytes = bytes
-        self.codes = codes
+        if let fastMask { return fastMask }
+        // Fallback for non-Latin-1 Unicode (CJK, fullwidth, combining marks, ß/æ/ø…).
+        var folded = s.folding(options: [.diacriticInsensitive, .widthInsensitive], locale: nil)
+        return folded.withUTF8 { encodeUTF8($0, bytes: &bytes, codes: &codes) }
     }
 }

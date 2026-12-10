@@ -280,7 +280,7 @@ impl Matcher {
                 let ju = j as usize;
                 let d = dd[iu * m + ju];
                 if d != NEG_INF && (match_required || d == mm[iu * m + ju]) {
-                    match_required = iu > 0 && ju > 0 && mm[iu * m + ju] == dd[(iu - 1) * m + ju - 1] + CONSECUTIVE;
+                    match_required = iu > 0 && ju > 0 && d == dd[(iu - 1) * m + ju - 1] + CONSECUTIVE;
                     pos[iu] = ju;
                     j -= 1;
                     break;
@@ -433,5 +433,17 @@ impl Index {
             top.add(s, g);
         });
         (top.items, hits)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn positions_follow_consecutive_chain() {
+        let mut m = Matcher::new();
+        let key = SearchKey::new("ab_abcd");
+        assert_eq!(m.positions(b"abcd", &key.bytes, &key.bonus), vec![3, 4, 5, 6]);
     }
 }

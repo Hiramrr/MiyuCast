@@ -9,6 +9,10 @@ import Testing
     @Test func foldsAccentsAndKeepsASCII() {
         #expect(Fuzzy.fold("Música") == "Musica")
         #expect(Fuzzy.fold("Año Canción") == "Ano Cancion")
+        #expect(Fuzzy.fold("ÀÁÂÃÄÅÇÈÉÊËÌÍÎÏÑÒÓÔÕÖÙÚÛÜÝàáâãäåçèéêëìíîïñòóôõöùúûüýÿ")
+                == "AAAAAACEEEEIIIINOOOOOUUUUYaaaaaaceeeeiiiinooooouuuuyy")
+        #expect(Fuzzy.fold("ＡＢＣ") == "ABC")
+        #expect(Fuzzy.fold("Straße") == "Straße")
         let ascii = "Visual Studio Code"
         #expect(Fuzzy.fold(ascii) == ascii)
     }
@@ -21,6 +25,12 @@ import Testing
 
     @Test func emptyQueryMatchesEverything() {
         #expect(score("", "Safari") == 0)
+        #expect(score("", "") == 0)
+        #expect(score("a", "") == -.infinity)
+        var idx = KeyIndex()
+        idx.append("", group: 0)
+        #expect(idx.score(Query("a"), key: 0, using: m) == -.infinity)
+        #expect(idx.positions(Query("a"), key: 0, using: m).isEmpty)
     }
 
     @Test func accentInsensitiveBothWays() {
@@ -55,6 +65,10 @@ import Testing
     @Test func positionsFollowTheBestAlignment() {
         let p = Set(m.positions(Query("sys set"), SearchKey("System Settings")))
         #expect(p == [0, 1, 2, 7, 8, 9])
+        #expect(m.positions(Query("s"), SearchKey("System Settings")) == [0])
+        #expect(m.positions(Query("safari"), SearchKey("Safari")) == [0, 1, 2, 3, 4, 5])
+        #expect(m.positions(Query("abcd"), SearchKey("ab_abcd")) == [3, 4, 5, 6])
+        #expect(m.positions(Query("zzz"), SearchKey("Safari")).isEmpty)
     }
 
     @Test func keyIndexScoresLikeSearchKey() {

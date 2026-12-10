@@ -27,6 +27,7 @@ let package = Package(
                 .linkedFramework("Carbon"),
                 .linkedFramework("CoreServices"),
                 .linkedFramework("ServiceManagement"),
+                .linkedLibrary("sqlite3"),
             ]
         ),
         .testTarget(name: "MiyuCoreTests", dependencies: ["MiyuCore"], path: "Tests/MiyuCoreTests"),

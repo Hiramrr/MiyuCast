@@ -1,29 +1,5 @@
 import Foundation
 
-/// A result that does not live in the in-memory catalog (a file, folder, link or web search),
-/// saved when it is opened so it can be offered again instantly, without asking Spotlight.
-public struct RememberedItem: Codable, Equatable {
-    public enum Kind: String, Codable { case file, folder, url, web }
-
-    public let id: String
-    public let title: String
-    public let subtitle: String
-    public let kind: Kind
-    /// Path for files and folders, URL for links and web searches.
-    public let target: String
-    /// What was searched (web searches), so it can be found by that text too.
-    public let query: String?
-
-    public init(id: String, title: String, subtitle: String, kind: Kind, target: String, query: String? = nil) {
-        self.id = id
-        self.title = title
-        self.subtitle = subtitle
-        self.kind = kind
-        self.target = target
-        self.query = query
-    }
-}
-
 /// Learns from what you open: frecency (frequency × recency, Firefox style) plus
 /// a "query memory" that remembers which result you picked for each typed prefix,
 /// so "c" becomes *your* Chrome (or Calendar) after a couple of uses. Files, links and web
@@ -34,6 +10,7 @@ public final class Frecency {
     private var learned: [String: [String: Int]]    // query prefix -> id -> picks
     private var remembered: [String: RememberedItem]
     private var boostCache: [String: Float] = [:]
+    private var lastRebuild: TimeInterval = 0
     private var dirty = false
 
     static let usesKey = "uses"
@@ -52,11 +29,16 @@ public final class Frecency {
     }
 
     /// Keeps what is needed to show this result again. Call it together with `record`.
-    public func remember(_ item: RememberedItem) {
-        guard remembered[item.id] != item else { return }
+    /// Returns true if the remembered set changed.
+    @discardableResult
+    public func remember(_ item: RememberedItem) -> Bool {
+        guard remembered[item.id] != item else { return false }
         remembered[item.id] = item
         dirty = true
+        return true
     }
+
+    public var rememberedCount: Int { remembered.count }
 
     /// Whether `id` shows up in "most used" or gets a learned boost.
     public func hasHistory(_ id: String) -> Bool {
@@ -76,7 +58,7 @@ public final class Frecency {
         }
         guard changed else { return }
         dirty = true
-        rebuild()
+        boostCache.removeValue(forKey: id)
     }
 
     /// Forgets the whole history.
@@ -85,7 +67,7 @@ public final class Frecency {
         learned = [:]
         remembered = [:]
         dirty = true
-        rebuild()
+        boostCache.removeAll(keepingCapacity: false)
     }
 
     /// Every id with a usage history.
@@ -109,6 +91,7 @@ public final class Frecency {
 
     private func rebuild() {
         let now = Date().timeIntervalSince1970
+        lastRebuild = now
         var c: [String: Float] = [:]
         c.reserveCapacity(uses.count)
         for (id, v) in uses where v.count == 2 {
@@ -134,7 +117,8 @@ public final class Frecency {
 
     public func record(id: String, query: String) {
         let now = Date().timeIntervalSince1970
-        var v = uses[id] ?? [0, now]
+        let existing = uses[id]
+        var v = existing?.count == 2 ? existing! : [0, now]
         v[0] += 1; v[1] = now
         uses[id] = v
         if !query.isEmpty {
@@ -149,12 +133,18 @@ public final class Frecency {
             }
             if learned.count > 3000 { learned = learned.filter { _ in Bool.random() } }
         }
+        var pruned = false
         if uses.count > 2000 {
-            uses = uses.filter { now - $0.value[1] < 180 * 86400 }
+            uses = uses.filter { $0.value.count == 2 && now - $0.value[1] < 180 * 86400 }
             remembered = remembered.filter { uses[$0.key] != nil }
+            pruned = true
         }
         dirty = true
-        rebuild()
+        if pruned || now - lastRebuild > 86400 {
+            rebuild()
+        } else {
+            boostCache[id] = Float(min(1.6, log2(1 + v[0]) * 0.45))
+        }
     }
 
     public func top(_ n: Int) -> [String] {

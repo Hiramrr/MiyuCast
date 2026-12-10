@@ -23,9 +23,11 @@ enum ItemActions {
     }
 
     /// ⌘⇧C: the result of a calculation, the URL of a link, otherwise the path (or title).
+    /// A dictionary entry (`dict://…`) copies its word.
     static func copyText(for item: Item) -> String {
         switch item.action {
         case .copy(let s): return s
+        case .open(let u) where u.scheme == "dict": return item.title
         case .open(let u) where item.path == nil: return u.absoluteString
         default: return item.path ?? item.title
         }
